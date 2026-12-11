@@ -5,7 +5,9 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -285,3 +287,51 @@ def test_emit_success_runs_yosys_with_the_requests_numbers(
     )
     assert deadline <= time.monotonic() + 900  # the host's limit, less the reserve
     assert len(result["synth"]["message"]) <= 2000
+
+
+def test_yosys_timeout_kills_the_process_group_and_not_the_container(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#70: synthesize kills Yosys's process group, not `kill(-1)` of the container."""
+    helper = tmp_path / "child.py"
+    helper.write_text(
+        "import os, subprocess, time, sys\n"
+        "child = subprocess.Popen(['sleep', '60'])\n"
+        "open(sys.argv[1], 'w').write(f'{os.getpid()} {child.pid}')\n"
+        "time.sleep(60)\n"
+    )
+    pid_file = tmp_path / "yosys.pid"
+    real_popen = subprocess.Popen
+    seen_killpg: list[int] = []
+
+    def popen(argv: list[str], **kw: Any) -> subprocess.Popen[str]:
+        assert kw.get("start_new_session") is True
+        argv = [sys.executable, str(helper), str(pid_file)]
+        return real_popen(argv, **kw)
+
+    real_killpg = os.killpg
+
+    def killpg(pid: int, sig: int) -> None:
+        seen_killpg.append(pid)
+        real_killpg(pid, sig)
+
+    monkeypatch.setattr(synth.subprocess, "Popen", popen)
+    monkeypatch.setattr(synth.os, "killpg", killpg)
+    monkeypatch.setattr(synth.emit, "_reap_processes", lambda: pytest.fail("reaped the container"))
+    with pytest.raises(synth._Timeout):
+        synth._yosys(tmp_path / "s.ys", tmp_path / "s.log", tmp_path, "front", 1.0)
+    assert seen_killpg
+    for _ in range(40):
+        if pid_file.exists() and len(pid_file.read_text().split()) == 2:
+            break
+        time.sleep(0.05)
+    pids = [int(x) for x in pid_file.read_text().split()]
+    for pid in pids:
+        for _ in range(40):
+            try:
+                os.kill(pid, 0)
+            except OSError:
+                break
+            time.sleep(0.05)
+        else:
+            raise AssertionError(f"process {pid} still running")

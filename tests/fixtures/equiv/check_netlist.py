@@ -12,6 +12,9 @@ verb has no way to substitute a netlist; this script is how tests give `check` a
 RTL_DIR holds `project.v` and `<NAME>.v` (for example the project's `/work/src`), NETLIST is a
 sky130 netlist file, SCRATCH a folder the check may write to (for example under /work/build).
 Prints the verdict dict as one JSON line and exits 0 whatever the verdict is.
+
+MyHDL cores are the Python; this script only sees already-emitted Verilog, so it cannot check
+a MyHDL project from its `.py` (#70). Use the production `equiv` verb for that.
 """
 
 from __future__ import annotations

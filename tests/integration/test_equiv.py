@@ -485,6 +485,11 @@ RTL_SEEDS = [
     ("realff", "verilog", "not_proven", "guard_sim_synth_differ"),
     ("realcase", "verilog", "not_proven", "guard_sim_synth_differ"),
     ("lolist", "verilog", "not_proven", "guard_sim_synth_differ"),
+    # #69 risky neighbours of the newly accepted legal forms
+    ("popsgn", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("lpdivx", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("deadasn", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("deadfnx", "verilog", "not_proven", "guard_sim_synth_differ"),
 ]
 
 
@@ -848,6 +853,10 @@ EQUIVALENT = [
     "multicast",
     "enumcast",
     "clogrange",
+    "popok",
+    "forbit",
+    "lpdiv",
+    "cloggen",
 ]
 EQUIVALENT_CASES = [
     (d, fe) for d in EQUIVALENT for fe in FRONTENDS if (DESIGNS / d / SOURCE_FILE[fe]).exists()
@@ -983,6 +992,10 @@ REFUSAL_ADVICE = {
     "value that is 4 bits wide, narrower than its type (8 bits)",
     "enumbad": "(enumbad.v, line 19) casts a value that is 2 bits wide, narrower than the cast "
     "(3 bits)",
+    "popsgn": "`$countones`, whose result Yosys 0.62 reads as unsigned",
+    "lpdivx": "`/` or `%` whose divisor is not a plain nonzero number",
+    "deadasn": "the call of `f`",
+    "deadfnx": "declares the localparam `M` inside the function `h`",
 }
 
 

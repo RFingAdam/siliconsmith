@@ -161,7 +161,7 @@ def test_the_counter_is_proven_by_induction(tmp_path: Path) -> None:
     assert got["stage1"]["proven"] == 24 and got["base"] == {"status": "ok"}
     assert got["cycles_covered"] == 32 and got["internal_inconsistency"] is False
     assert fake.tags == ["equiv", "base", "bmc_model", "bmc_once", "bmc"]
-    assert set(got["seconds"]) == {"tree", "stage1", "base", "stage4", "total"}
+    assert set(got["seconds"]) == {"tree", "guards", "stage1", "base", "stage4", "total"}
     assert len(got["netlist_sha256"]) == 64
     assert "24 matched points proven by induction" in got["message"]
     assert "7 cycles" in got["message"]  # the base case covers seq + 2 cycles
@@ -1011,6 +1011,10 @@ def test_the_rtl_relying_on_initial_values_is_not_equivalent(tmp_path: Path) -> 
     assert fake.tags == ["equiv", "initstate", "initdep"]
     assert "Reset those registers with rst_n" in got["message"]
     assert "initial values" in got["message"] and got["first_mismatch"]["cycle"] >= 1
+    cycle = got["first_mismatch"]["cycle"]
+    assert f"cycle {cycle}" in got["message"]
+    assert "cycle 1 is power-up" in got["message"] or (cycle == 1 and "power-up" in got["message"])
+    assert len(got["message"]) <= 2000
 
 
 def test_initial_values_that_reset_overwrites_let_the_check_go_on(tmp_path: Path) -> None:
@@ -1482,6 +1486,8 @@ def test_unproven_points_with_a_clean_search_are_not_proven(tmp_path: Path) -> N
     assert got["cycles_covered"] == 32 and got["stage1"]["unproven"] == 2
     assert "2 point(s) could not be proven" in got["message"]
     assert "first 32 cycles from reset" in got["message"]
+    assert "run_tests" in got["message"] and "gl=True" in got["message"]
+    assert "re-encodes" in got["message"] or "one-hot" in got["message"]
 
 
 # -- error --------------------------------------------------------------------------------------
@@ -1893,14 +1899,23 @@ def test_no_star_block_means_no_verilator_run(
 
 
 def test_run_verilator_reports_start_and_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    import subprocess
-
     assert REAL_RUN_VERILATOR(["/nonexistent-verilator"], Path(".")) is None  # cannot start
 
-    def boom(*a: Any, **k: Any) -> Any:
-        raise subprocess.TimeoutExpired(cmd="verilator", timeout=1, stderr="partial")
+    class FakeProc:
+        pid = 1
+        calls = 0
 
-    monkeypatch.setattr(equiv.subprocess, "run", boom)
+        def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+            self.calls += 1
+            if self.calls == 1:
+                raise subprocess.TimeoutExpired(cmd="verilator", timeout=1)
+            return ("", "partial")
+
+        def wait(self) -> int:
+            return -1
+
+    monkeypatch.setattr(equiv.subprocess, "Popen", lambda *a, **k: FakeProc())
+    monkeypatch.setattr(equiv, "_stop", lambda proc: None)
     run = REAL_RUN_VERILATOR(["verilator"], Path("."))
     assert run is not None and run.timed_out and run.output == "partial"
 
@@ -3017,11 +3032,19 @@ def test_a_simulator_that_times_out_or_cannot_start(
 def test_the_run_icarus_helper_starts_iverilog(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[list[str]] = []
 
-    def run(argv: list[str], **kw: Any) -> Any:
-        seen.append(argv)
-        return subprocess.CompletedProcess(argv, 0, "out", "err")
+    class FakeProc:
+        returncode = 0
+        pid = 1
 
-    monkeypatch.setattr(equiv.subprocess, "run", run)
+        def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+            return "out", "err"
+
+    def popen(argv: list[str], **kw: Any) -> FakeProc:
+        seen.append(argv)
+        assert kw.get("start_new_session") is True
+        return FakeProc()
+
+    monkeypatch.setattr(equiv.subprocess, "Popen", popen)
     monkeypatch.setattr(equiv, "_run_icarus", REAL_RUN_ICARUS)
     got = equiv._run_icarus(["iverilog", "-V"], Path("."))
     assert got == equiv.LintRun(0, "err\nout") and seen == [["iverilog", "-V"]]
@@ -3119,3 +3142,116 @@ def test_the_narrow_argument_rule_gets_only_the_values_both_tools_list_and_its_r
     got, _ = purity(tmp_path, monkeypatch, equiv.LintRun(0, ""), tree=EMPTY_TREE, fake=fake)
     assert seen == [({both: values[both]},)]
     assert got == ("guard_sim_synth_differ", "the RTL (chip.v, line 12) is narrow."), got
+
+
+def test_budget_grows_with_cell_count() -> None:
+    """#68: an 8x8 multiply (~hundreds of cells) gets extra time; a tiny netlist keeps 120/300."""
+    assert equiv.budget_for(None) == (120.0, 300.0)
+    assert equiv.budget_for(0) == (120.0, 300.0)
+    step, whole = equiv.budget_for(400)
+    assert step == 120.0 + 400 / 20.0 and whole == 600.0
+    capped, twice = equiv.budget_for(10_000)
+    assert capped == 120.0 + 180.0 and twice == 600.0
+
+
+def test_check_records_the_budget_and_grows_it_from_the_netlist(
+    tmp_path: Path,
+) -> None:
+    cells = "sky130_fd_sc_hd__inv_2 u0 (.A(a), .Y(y));\n" * 40
+    netlist = "module tt_um_chip();\n" + cells + "endmodule\n"
+    fake = FakeYosys(
+        "counter_good",
+        equiv=(0, "counter_good", "equiv.log"),
+        base=(0, "counter_good", "base.log"),
+        bmc=(0, "counter_good", "bmc.log"),
+    )
+    got = go(tmp_path, fake, netlist=netlist)
+    assert got["verdict"] == "equivalent"
+    assert got["budget_s"] == 120.0 + 40 / 20.0
+    assert got["deadline_s"] == 600.0
+
+
+def test_a_truncated_constant_out_of_bounds_warning_is_not_a_select() -> None:
+    """#70: Yosys warns 'out of bounds' for a truncated constant too; only a select/memory/index
+    is x in a simulator."""
+    truncated = "Warning: Integer constant is truncated (out of bounds).\n"
+    assert equiv._yosys_outside(truncated) is None
+    memory = "mem.v:4: Warning: Memory \\ram index 16 is out of bounds.\n"
+    got = equiv._yosys_outside(memory)
+    assert got is not None and "selects outside the range" in got
+    array = "a.v:2: Warning: array access out of bounds on signal \\q.\n"
+    assert equiv._yosys_outside(array) is not None
+
+
+def test_a_yosys_crash_on_an_inlined_function_is_not_proven(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#70: a crash (signal, abort) while elaborating is not_proven with the construct named,
+    never an error verdict."""
+    fake = fake_elab(
+        "module \\tt_um_chip\nend\n",
+        elab=(-11, "inline", "Aborted (core dumped)\nstd::terminate\n"),
+    )
+    tree = json.dumps({"type": "NETLIST", "modulesp": [STAR_NODE]})
+    got, _ = purity(
+        tmp_path, monkeypatch, equiv.LintRun(0, ""), tree=tree, text=STAR_TEXT, fake=fake
+    )
+    assert got is not None and got[0] == "guard_sim_synth_differ"
+    assert "Yosys crashed" in got[1]
+    assert "constant local" in got[1] and "nested call" in got[1]
+    assert len(got[1]) <= 2000
+
+
+def test_a_yosys_syntax_error_is_still_an_error_not_a_crash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_elab(
+        "module \\tt_um_chip\nend\n",
+        elab=(1, "inline", "ERROR: syntax error\n"),
+    )
+    tree = json.dumps({"type": "NETLIST", "modulesp": [STAR_NODE]})
+    got, _ = purity(
+        tmp_path, monkeypatch, equiv.LintRun(0, ""), tree=tree, text=STAR_TEXT, fake=fake
+    )
+    assert got is not None
+    assert "crashed" not in got[1]
+
+
+def test_the_guard_stage_stops_at_the_checks_remaining_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#70: Verilator/Icarus in the guards use the check's remaining time, not a fixed 120 s."""
+    monkeypatch.setattr(equiv, "_run_verilator", REAL_RUN_VERILATOR)
+    equiv._guard_timeout_s = 0.0
+    started = time.monotonic()
+    run = REAL_RUN_VERILATOR(["sleep", "30"], Path("."))
+    assert run is not None and run.timed_out
+    assert time.monotonic() - started < 2.0
+    equiv._guard_timeout_s = None
+    monkeypatch.setattr(equiv, "_tool_limit", lambda: 120.0)
+    assert "120" in (
+        "the check of the functions in the RTL (Verilator) did not finish within "
+        f"{equiv._tool_limit():.0f} s."
+    )
+
+
+def test_run_tool_kills_the_process_group_at_the_time_limit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#70: verilator_bin / ivl are in the same session; a time-out kills the group."""
+    helper = tmp_path / "child.py"
+    helper.write_text(
+        "import os, subprocess, time\n"
+        "child = subprocess.Popen(['sleep', '60'])\n"
+        "open('tool.pid', 'w').write(f'{os.getpid()} {child.pid}')\n"
+        "time.sleep(60)\n"
+    )
+    monkeypatch.setattr(equiv, "_run_verilator", REAL_RUN_VERILATOR)
+    equiv._guard_timeout_s = 1.0
+    started = time.monotonic()
+    run = REAL_RUN_VERILATOR([sys.executable, str(helper)], tmp_path)
+    assert run is not None and run.timed_out
+    assert time.monotonic() - started < 20.0
+    pids = [int(x) for x in (tmp_path / "tool.pid").read_text().split()]
+    assert all(gone(pid) for pid in pids), pids
+    equiv._guard_timeout_s = None

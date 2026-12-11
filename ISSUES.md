@@ -172,6 +172,95 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 - [ ] "Could not prove" is reported as not proven, `ok=false`, distinct from not equivalent, never a pass. *Proof:* unit test.
 - [ ] `status` shows Equivalence as pass for the counter. Inputs: the synthesis inputs (defined in [M1-1]). It goes stale only on those inputs; layout, TT checks and silicon stay `not_available`. *Proof:* unit test (the stale matrix in `tests/test_status.py` extended) and an integration test.
 
+### Follow-up [#67](https://github.com/RFingAdam/siliconsmith/issues/67): Yosys-vs-simulator comparison
+**Labels:** `track:digital` `milestone:M1` `synth`
+- [x] Spike report: Yosys 0.62 `write_rtlil` after `hierarchy` gives per-instance `parameter \NAME W'bits` with `\src` file and line (`docs/equiv-yosys-elab.md`). Fixtures `wcat`, `wsum`, `k07`, `kd4`, `kp1`, `sgnarg`, `loopst`, `genst`, `typeparam`, `clogarg`, `enumcast` and `clogrange` are listed there.
+- [x] Worker comparison (`equiv_elab.parameters` / `equiv_elab.disagreement`) under the same time budget, fail closed when the RTLIL is unreadable. Existing refused and equivalent fixtures stay so.
+- [x] Narrow-width rules that the dump does not replace stay: `narrow_argument` still refuses a function argument that carries at its own width, and a generate loop that starts narrower than 32 bits (the dump does not name the genvar width of the loop header).
+- [x] Tool DESCRIPTION, chip-design-loop skill, beginner guide, PLAN and ISSUES say what is now compared.
+- [ ] Soundness corpus 0 unsound, and no new refusal of ordinary code: both sets live outside the repo; `scripts/run_equiv_corpus.py` takes a path. Not run on this change (no corpus checkout).
+
+### Follow-up [#68](https://github.com/RFingAdam/siliconsmith/issues/68): proof budget
+**Labels:** `track:digital` `milestone:M2` `synth`
+- [x] Fixtures `mul8`, `regfile`, `fifo4`, `fsmoh` with current verdict and budget (`docs/equiv-budget.md`). Idle-host times need a Yosys image; this change records the budget formula and the idle/load protocol.
+- [x] Budget from cell count (`budget_for`: extra `min(180, cells/20)` seconds on the 120 s step, twice the 300 s deadline). The verdict names `budget_s` and `deadline_s`.
+- [ ] ~~A smaller referee depth when stage 1 already proved everything.~~ The independent check stays 32 cycles; shrinking it broke the one-shot/step-by-step fixture logs and weakened the referee. The cell-count budget is the time-limit fix.
+- [x] A beginner FSM that synthesis re-encodes: if still `unproven_points`, the message and the docs say to run gate-level simulation and why (Yosys's `fsm` pass, often to one-hot).
+- [ ] Soundness corpus 0 unsound and no new time limits: same as #67, driver only.
+
+### Follow-up [#69](https://github.com/RFingAdam/siliconsmith/issues/69): accept more legal code
+**Labels:** `track:digital` `milestone:M2` `synth`
+**Text and tree rules**
+- [x] A loop that fills a vector bit by bit, followed by a read after the loop.
+- [x] A full `case` without `default` over untyped localparam labels is seen as full.
+- [x] A positional port connection to an element of a wire array can be placed.
+- [x] A dead call inside an always block is skipped (`deadalw`; neighbour `deadasn` stays refused).
+- [x] `for (bit [3:0] i ...)` (`forbit`).
+**Generate conditions and constant selects**
+- [x] The design's own `clog2()` in a generate `if` (`cloggen`).
+- [x] A `/` or `%` by a localparam in a generate condition (`lpdiv`; neighbour `lpdivx`).
+- [ ] ~~A constant select outside the range, in an arm that a constant condition never selects.~~ Yosys still works that index out (`_yosys_outside`); the advice stays `if`.
+**Constant calls the range proof cannot bound**
+- [x] An index with a `$bits` bound, a loop step other than 1, a shift, `^` or a covering interval (`_Ranges`).
+- [x] A nested call, an integer (signed) argument, or a parameter with several values as an argument: pair by instance path; function inputs count as constants only when some call passes constants.
+- [ ] ~~A `while` loop, or a fill literal `'1`/`'0`.~~ The range proof still cannot bound them.
+- [ ] ~~A size cast `3'(N)` whose operand already passes.~~ CASTPARSE is still a real conversion (`integer'(R)` would slip through if size casts were skipped). Workaround remains `N[2:0]`.
+- [x] An indexed part-select `k[0 +: 2]` (`SELPLUS`). A C-style unpacked dimension and a string-valued parameter stay fail-closed (no reliable width).
+**Real and hierarchical arguments; system functions**
+- [ ] ~~A real or hierarchical name as an argument refuses only a call whose result can steer a constant.~~ A real in a signal-level call is still x in a simulator (`xs5`); narrowing to generate/parameter steering would accept those. Keep refusing any call.
+- [x] `$countones` and `$countbits` only as a parameter value, a generate condition, or mixed with a signed operand (`popok` / `popsgn`).
+**Function-local localparams**
+- [ ] ~~A computed localparam in an uncalled function is skipped.~~ Verilator's pre-V3Param tree of a constant-range call (`wire [h(3):0] w`) holds the FUNC and no FUNCREF, so skipping would miss `localparam M = 1 << 32` (round 23).
+- [x] Simple constants `-1` and `2 ** 4` (`locneg`, `locpow`).
+- [ ] ~~A computed local inside an unnamed `begin` block, or a feature-switched module whose function has a computed local.~~ Icarus and Verilator still name the block differently, so the values cannot be paired.
+**Narrow arguments and widths**
+- [x] `narrow_argument` counts a function's own inputs as constants only when some call passes constant arguments, and pairs values by instance path.
+- [ ] ~~A size cast whose operand passes is accepted (`f(4'(A + 4'd1))`).~~ Working the cast out hid `t'(LAST)` as its operand; keep the fail-closed unknown-node treatment. A negative narrow signed constant that can carry stays refused.
+- [ ] ~~A generate loop that starts from a sized localparam narrower than 32 bits.~~ Yosys 0.62 still makes the genvar that wide; the dump does not name the loop-header genvar width.
+- [ ] ~~An untyped generate-loop localparam that shifts a genvar (`localparam LO = i << 2;`).~~ Icarus still makes it narrower; the message still suggests `i * 4`.
+- [x] Each ticked item has a legal fixture and a risky neighbour in `tests/fixtures/equiv_designs/` (or a unit test on the tree/sv/elab rule). Existing refused fixtures stay refused.
+- [ ] Soundness corpus 0 unsound: driver only (`scripts/run_equiv_corpus.py`).
+- [x] DESCRIPTION, chip-design-loop skill, beginner guide, PLAN and ISSUES drop each workaround that is no longer needed.
+
+### Follow-up [#70](https://github.com/RFingAdam/siliconsmith/issues/70): messages, docs, front-end edges, process hygiene
+**Labels:** `track:digital` `milestone:M2` `docs` `synth`
+**Messages**
+- [x] Icarus `$bits(port)` = 0 vs Verilator 8: the message names this and says to write the width as a number.
+- [x] `rtl_initial_value` names the first cycle that really differs.
+- [x] `shape_disagreement` sign-diff advice does not suggest `$bits` (it would fail the emit lint).
+- [x] `'sh8000_0000` uses the 2**31 signed-spelling explanation.
+- [x] Impure-function message strips a hashed Verilator name.
+- [x] `narrow_argument` message lists which kinds of variable it counted as constants.
+- [x] Integer-loop docs: Yosys makes the loop variable as wide as the start, not by sign-extending the start into a 32-bit integer.
+**Guards**
+- [x] `_OUT_OF_BOUNDS` only matches a range select, memory or array/index warning.
+- [x] A Yosys crash on an inlined nested call is `not_proven` with the construct named.
+- [ ] ~~Try a width check that looks at how each untyped parameter is used.~~ #67 already compares Yosys vs simulator values and widths; the 32-bit untyped case where they agree on the value stays not detected.
+**Not detected** (same list in DESCRIPTION, chip-design-loop, beginner guide, PLAN and ISSUES)
+- An untyped localparam that Verilator and the gates make exactly 32 bits wide, and Icarus wider (`W - 1`, `W * 2`, `32'hffff_ffff + 32'h0`).
+- `$bits` unsigned in Icarus, signed in Verilator and Yosys.
+- `$dimensions` of a parameter is 0 in Icarus and 1 elsewhere.
+- Icarus works an enum item's value out at its own width.
+- Icarus pads a `$signed(...)` expression on a wider input port with zeros, where Yosys extends its sign.
+- Yosys 0.62 works a constant `case` item out at its own width.
+- Yosys 0.62 makes a loop variable as wide as a narrow sized start (not a 32-bit integer).
+- Yosys 0.62 evaluates a select outside the range inside a constant function to an undefined value.
+- An initial value can be hidden by another register's power-up x.
+- [x] Yosys 0.62 works a constant function's `case` expression out at its own width.
+- [x] Yosys makes a loop variable declared narrower than its start value wider.
+**Front-end and tool edges**
+- [x] A MyHDL helper function called inside a block emits `disable`: documented in the myhdl-style skill.
+- [x] An Amaranth priority `Switch` with overlapping wildcard `Case` patterns fails the emit lint (`CASEOVERLAP`) before the check.
+- [x] A MyHDL docstring that starts with "Verilator" stops at the emit lint (meta-comment).
+- [x] A `package` import inside a module body fails before the check.
+- [ ] ~~Some MyHDL block names and `bool` locals fail before the check.~~ No minimal example found; leave until one is.
+- [x] `tests/fixtures/equiv/check_netlist.py` cannot check MyHDL cores (it calls `equiv.check` on already-emitted Verilog; a MyHDL core is the Python). Documented in that script.
+**Process hygiene**
+- [x] Verilator and Icarus run in their own process group and the group is killed on time-out.
+- [x] `synthesize` kills Yosys's process group, not `kill(-1)`.
+- [x] Guard-stage Verilator runs use the check's remaining time and are counted in `seconds["guards"]`.
+- [x] Each changed message has a unit test and stays within `MESSAGE_MAX`.
+
 ---
 
 ## [M2-1] LibreLane integration (OpenLane 2 successor)

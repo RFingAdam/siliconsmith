@@ -40,8 +40,11 @@ Stdlib only at module level.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import os
 import re
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -119,22 +122,36 @@ class _Timeout(Exception):
 def _yosys(
     script: Path, log: Path, cwd: Path, half: str, timeout_s: float
 ) -> subprocess.CompletedProcess[str]:
-    """Run Yosys quietly on one script; the full log goes to `log`."""
+    """Run Yosys quietly on one script; the full log goes to `log`.
+
+    Yosys is its own session and process group. At the time limit that group is killed, which
+    is enough: only Yosys runs here, so `kill(-1)` of the whole container is not needed (#70).
+    `run_tests` and the emit step still reap with `kill(-1)`, because agent-written code runs
+    there and a process it forks could escape a group kill.
+    """
     if timeout_s <= 0:
         raise _Timeout(half)
+    proc = subprocess.Popen(
+        ["yosys", "-q", "-l", str(log), "-s", str(script)],
+        cwd=cwd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+        start_new_session=True,
+    )
     try:
-        return subprocess.run(
-            ["yosys", "-q", "-l", str(log), "-s", str(script)],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=timeout_s,
-            check=False,
-        )
+        stdout, stderr = proc.communicate(timeout=timeout_s)
     except subprocess.TimeoutExpired:
-        emit._reap_processes()
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        with contextlib.suppress(Exception):
+            proc.wait()
         raise _Timeout(half) from None
+    return subprocess.CompletedProcess(
+        ["yosys", "-q", "-l", str(log), "-s", str(script)], proc.returncode, stdout, stderr
+    )
 
 
 def _error_lines(

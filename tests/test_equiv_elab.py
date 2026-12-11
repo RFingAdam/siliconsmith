@@ -390,3 +390,62 @@ def test_an_unreadable_input_raises() -> None:
         ee.unmatched([], META, ALL, CLEAN)
     with pytest.raises(et.TreeError):
         ee.unmatched(HAVE, {}, ALL, CLEAN)
+
+
+def test_a_positional_port_to_an_array_element_is_a_port() -> None:
+    """#69: `sub u (arr[0]);` — Yosys lands on the blanks before `arr[`."""
+    text = "module m;\n  sub u (arr[0],\n    b[1]);\nendmodule"
+    assert ee.anchor(text, 2, 10) == ee.Anchor("port", "arr", 2, 10)
+    assert ee.anchor(text, 3, 4) == ee.Anchor("port", "b", 3, 5)
+
+
+def test_a_dead_call_inside_an_always_is_skipped() -> None:
+    """#69: Yosys emits a process for a dead call inside an always Verilator keeps; skip it."""
+    text = {
+        "core.v": (
+            "module m;\n  always @* begin\n    y = EN ? f(a) : a;\n  end\n"
+            "  assign z = g(a);\nendmodule\n"
+        )
+    }
+    rtlil = il("core.v:3.13-3.16", "core.v:5.14-5.17")
+    have = tree(block(2, 3), call(5, 14, "g"))
+    assert ee.unmatched(have, META, rtlil, text) is None
+    got = ee.unmatched(tree(block(2, 3)), META, rtlil, text)
+    assert got is not None and "call of `g`" in got
+
+
+def test_a_dead_call_outside_an_always_is_still_refused() -> None:
+    text = {"core.v": "module m;\n  assign z = EN ? f(a) : a;\nendmodule\n"}
+    got = ee.unmatched(tree(), META, il("core.v:2.18-2.21"), text)
+    assert got is not None and "call of `f`" in got
+
+
+def test_parameters_reads_src_and_bits() -> None:
+    rtlil = (
+        'module \\top\n  attribute \\src "core.v:4.3-4.20"\n'
+        "  parameter \\WIDTH 32'00000000000000000000000000001000\n"
+        '  attribute \\src "core.v:5.3-5.20"\n'
+        "  parameter \\K 4'1010\nend\n"
+    )
+    got = ee.parameters(rtlil)
+    assert got == [
+        ee.YosysParam("core.v", 4, "WIDTH", 8, 32),
+        ee.YosysParam("core.v", 5, "K", 10, 4),
+    ]
+
+
+def test_an_unreadable_parameter_fails_closed() -> None:
+    with pytest.raises(ee.ElabError):
+        ee.parameters("module \\m\n  parameter \\W 32'1\nend\n")
+    with pytest.raises(ee.ElabError):
+        ee.parameters("")
+
+
+def test_yosys_vs_simulator_disagreement_names_the_parameter() -> None:
+    rtlil = 'module \\top\n  attribute \\src "core.v:6.3-6.20"\n  parameter \\M 8\'11111111\nend\n'
+    sim: et.ParamValues = {("core.v", 6, "M"): [(("tt_um_core", "core"), 0)]}
+    got = ee.disagreement(rtlil, sim, ["core.v"])
+    assert got is not None and "parameter `M`" in got
+    assert "value 0 in a simulator (Icarus) but 255 in Yosys" in got
+    agree: et.ParamValues = {("core.v", 6, "M"): [(("tt_um_core", "core"), 255)]}
+    assert ee.disagreement(rtlil, agree, ["core.v"]) is None

@@ -117,17 +117,28 @@ def _line_col(text: str, at: int) -> tuple[int, int]:
 
 
 _PORT = re.compile(r"\.\s*(\\\S+|[A-Za-z_][A-Za-z0-9_$]*)\s*\(", re.ASCII)
+# A positional connection to an array element: `sub u (arr[0]);` or `u (.q(x), arr[1])`.
+_POS_ARRAY = re.compile(r"(\\\S+|[A-Za-z_][A-Za-z0-9_$]*)\s*\[", re.ASCII)
 
 
 def _port(text: str, at: int) -> Anchor | None:
     """A `.name(` port connection at `at` or after the blanks and line ends that follow it, as
-    the start of an instance's port (the last thing before it, past blanks, is `(` or `,`)."""
+    the start of an instance's port (the last thing before it, past blanks, is `(` or `,`).
+
+    A positional connection to an element of a wire array (`u(arr[0])`) is the same: Yosys
+    makes a process for that connection, and the position lands on the blanks before `arr[`
+    (#69)."""
     start = at
     while start < len(text) and text[start] in ASCII_BLANKS:
         start += 1
-    found = _PORT.match(text, start)
     before = text[:start].rstrip(ASCII_BLANKS)
-    if found is None or not before or before[-1] not in "(,":
+    if not before or before[-1] not in "(,":
+        return None
+    found = _PORT.match(text, start)
+    if found is not None:
+        return Anchor("port", found.group(1), *_line_col(text, found.start(1)))
+    found = _POS_ARRAY.match(text, start)
+    if found is None:
         return None
     return Anchor("port", found.group(1), *_line_col(text, found.start(1)))
 
@@ -184,7 +195,11 @@ def anchor(text: str, line: int, col: int, zero_width: bool = False) -> Anchor |
             if tail is not None:
                 started = (tail.group(0), tail.start() + 1)
     if started is None:
-        return _port(text, _offset(text, line, col)) if not here or here[0] in " \t\r." else None
+        if not here or here[0] in " \t\r.":
+            at = _offset(text, line, col)
+            found = _port(text, at)
+            return found if found is not None else _forward_call(text, at)
+        return None
     word_text, start = started
     end = _offset(text, line, start) + len(word_text)
     rest = text[end:]
@@ -204,9 +219,26 @@ def anchor(text: str, line: int, col: int, zero_width: bool = False) -> Anchor |
         kind = "call"
     elif re.match(r"\s*\[", rest):
         kind = "array"
+        # `sub u (arr[0])`: Yosys makes a process for a positional connection to an array
+        # element; the word is in the instance's port list, not a standalone array process.
+        before = text[: _offset(text, line, start)].rstrip(ASCII_BLANKS)
+        if before and before[-1] in "(,":
+            kind = "port"
     else:
         kind = "other"
     return Anchor(kind, word_text, line, start)
+
+
+def _forward_call(text: str, at: int) -> Anchor | None:
+    """A function or task call after the blanks at `at` (`EN ? f(a)`: Yosys lands on the space
+    before `f`)."""
+    start = at
+    while start < len(text) and text[start] in ASCII_BLANKS:
+        start += 1
+    found = _CALL.match(text, start)
+    if found is None:
+        return None
+    return Anchor("call", found.group(1), *_line_col(text, found.start(1)))
 
 
 def initializer_calls(text: str, found: Anchor) -> list[Anchor]:
@@ -266,6 +298,22 @@ def _missing(what: str, file: str, line: int) -> str:
     )
 
 
+def _in_always(text: str, line: int) -> bool:
+    """True if `line` of the cleaned text sits inside an `always` block (a `begin` not yet
+    closed, or a one-line always on that line)."""
+    head = "\n".join(text.split("\n")[:line])
+    found = list(re.finditer(r"\balways(?:_comb|_ff|_latch)?\b", head))
+    if not found:
+        return False
+    last = found[-1]
+    last_line = head[: last.start()].count("\n") + 1
+    after = head[last.start() :]
+    begins, ends = after.count("begin"), after.count("end")
+    if begins > ends:
+        return True
+    return begins == 0 and last_line == line
+
+
 def unmatched(tree: Any, meta: Any, rtlil: str, cleaned: dict[str, str]) -> str | None:
     """A plain-English sentence if Verilator's elaboration does not hold a block that Yosys
     elaborates (or a call the check cannot trust), else None.
@@ -298,6 +346,11 @@ def unmatched(tree: Any, meta: Any, rtlil: str, cleaned: dict[str, str]) -> str 
         elif found.kind == "always" and (found.word, file, found.line, found.col) not in always:
             problems.append((where, line, col, _missing("always block", file, line)))
         elif found.kind == "call" and (file, found.line, found.col) not in calls:
+            # A dead call inside an always block Yosys keeps as its own process: Verilator drops
+            # it, the always is still judged. Skip it (#69). A call in a generate branch only
+            # Yosys keeps is not inside an always in the cleaned text.
+            if file in cleaned and _in_always(cleaned[file], found.line):
+                continue
             what = f"call of `{found.word}`"
             problems.append((where, line, col, _missing(what, file, line)))
         elif found.kind in ("decl", "array", "port"):
@@ -308,3 +361,104 @@ def unmatched(tree: Any, meta: Any, rtlil: str, cleaned: dict[str, str]) -> str 
                         (where, inner.line, inner.col, _missing(what, file, inner.line))
                     )
     return min(problems)[3] if problems else None
+
+
+# -- Yosys's own parameter values, compared with the simulator's (#67) -------------------------
+
+# `write_rtlil` after `hierarchy` emits each parameter with its `src` attribute (file and line)
+# and a binary value (`parameter \WIDTH 32'000...1000`). That is the dump the spike kept:
+# `$paramod` names lose the source line, `-dump_ast2` is before simplify, and `-dump_vlog2` has
+# no per-instance values. Fail closed if a `parameter` line has no readable `src` or bits.
+_RTLIL_PARAM = re.compile(r"^\s*parameter\s+\\(\S+)\s+(\d+)'([01xXzZ]+)\s*$")
+
+
+class YosysParam(NamedTuple):
+    """One parameter Yosys elaborated: where it was declared, its integer value (None if x/z)
+    and its width in bits."""
+
+    file: str
+    line: int
+    name: str
+    value: int | None
+    width: int
+
+
+def parameters(rtlil: str) -> list[YosysParam]:
+    """Every `parameter` in Yosys's `write_rtlil` of the elaborated RTL, with the source file
+    and line of the `src` attribute in front of it. Raises `ElabError` if a parameter has no
+    readable source or bits (fail closed: the check cannot compare Yosys with the simulator)."""
+    if not rtlil.strip():
+        raise ElabError("the elaborated RTLIL is unreadable")
+    found: list[YosysParam] = []
+    sources: list[str] = []
+    for line in rtlil.splitlines():
+        if _ATTRIBUTE.match(line):
+            match = _SRC_ATTRIBUTE.match(line)
+            if match is not None:
+                sources.append(match.group(1))
+            continue
+        match = _RTLIL_PARAM.match(line)
+        if match is None:
+            sources = []
+            continue
+        name, width_s, bits = match.group(1), match.group(2), match.group(3)
+        width = int(width_s)
+        value = None if any(c in bits.lower() for c in "xz") else int(bits, 2)
+        parts = [part for src in sources for part in src.split("|")]
+        place = _SRC_PART.match(parts[-1]) if parts else None
+        if place is None:
+            raise ElabError(f"parameter `{name}` in the elaborated RTL has no readable source")
+        found.append(YosysParam(place.group(1), int(place.group(2)), name, value, width))
+        sources = []
+    return found
+
+
+def disagreement(rtlil: str, simulator: equiv_tree.ParamValues, ours: list[str]) -> str | None:
+    """The first parameter (by file order, line, name) whose value in Yosys's elaboration
+    differs from the simulator's (Icarus), else None.
+
+    Compared by `(file, line, name)`: Yosys's RTLIL has no instance path on a `parameter` line,
+    so every Yosys value at that declaration must match some Icarus value there, and every
+    Icarus value must match some Yosys value. A parameter only one tool lists is not compared
+    here (Icarus-only function locals are `uncompared_local`; Yosys-only names are `$paramod`
+    internals). Unreadable RTLIL raises `ElabError`."""
+    yosys = parameters(rtlil)
+    by_key: dict[tuple[str, int, str], list[int | None]] = {}
+    for item in yosys:
+        if item.file not in ours:
+            continue
+        by_key.setdefault((item.file, item.line, item.name), []).append(item.value)
+    found: list[tuple[int, int, str, str]] = []
+    for key, mine in simulator.items():
+        file, line, name = key
+        if file not in ours or not mine or key not in by_key:
+            continue
+        theirs = by_key[key]
+        icarus = {v for _, v in mine}
+        yosys_nums = {v for v in theirs if v is not None}
+        if None in theirs:
+            sentence = (
+                f"the RTL ({file}, line {line}) gives the parameter `{name}` an x or z bit in "
+                "Yosys's elaboration, which a simulator may turn into a 0 or 1 the gates need "
+                "not give. Keep every constant defined"
+            )
+            found.append((ours.index(file), line, name, sentence))
+            continue
+        if icarus == yosys_nums or icarus <= yosys_nums or yosys_nums <= icarus:
+            continue
+        left = sorted(icarus)[0] if len(icarus) == 1 else sorted(icarus)
+        right = sorted(yosys_nums)[0] if len(yosys_nums) == 1 else sorted(yosys_nums)
+        found.append(
+            (
+                ours.index(file),
+                line,
+                name,
+                f"the RTL ({file}, line {line}) gives the parameter `{name}` the value {left} "
+                f"in a simulator (Icarus) but {right} in Yosys's elaboration, which the gates "
+                "follow. The check cannot vouch for the design. Compute it so every tool gives "
+                "the same value",
+            )
+        )
+    if not found:
+        return None
+    return min(found)[3]

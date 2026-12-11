@@ -304,6 +304,17 @@ def test_a_parameter_only_one_tool_lists_or_without_a_plain_value_is_not_compare
     assert ei.disagreement({key: [(CORE, 1)]}, {}, OURS) is None
 
 
+def test_bits_of_a_port_is_named_when_icarus_gives_zero() -> None:
+    """#70: Icarus 12 gives `localparam integer W = $bits(port)` the value 0, Verilator the
+    port's width. Name that cause and suggest writing the width as a number."""
+    key = ("core.v", 5, "W")
+    got = ei.disagreement({key: [(CORE, 0)]}, {key: [(CORE, 8)]}, OURS)
+    assert got is not None
+    assert "Icarus 12 gives `$bits` of a port the value 0" in got.sentence
+    assert "`localparam integer W = 8;`" in got.sentence
+    assert len(got.sentence) <= 2000
+
+
 def test_the_first_disagreement_by_file_order_then_line_is_named_with_every_value() -> None:
     five = [((*CORE, f"u{i}"), 1) for i in range(5)]
     simulator = {
@@ -472,7 +483,7 @@ def test_the_refusal_names_both_widths_why_and_the_fix() -> None:
     assert got.sentence.startswith(
         "the RTL (core.v, line 6) gives the parameter `M` the same value but 9 unsigned bits in "
         "a simulator (Icarus) and 8 unsigned bits in Verilator's elaboration and the gates (in "
-        "`tt_um_core.core`): a concatenation, `$bits`, a reduction or `~` sees that, so the "
+        "`tt_um_core.core`): a concatenation, a reduction or `~` sees that, so the "
         "check cannot vouch for the design. Icarus works out an untyped parameter's value "
         "without losing bits, so it is wider there"
     )
@@ -489,7 +500,10 @@ def test_the_refusal_names_both_widths_why_and_the_fix() -> None:
     signed = shaped((8, True), (8, False))
     assert signed is not None and "8 signed bits in a simulator (Icarus) and 8 unsigned" in signed
     # round 24: each kind of difference names its own cause, never "wider" for a narrower one
-    assert "The two tools give it another sign (Icarus makes `$bits` unsigned)" in signed
+    assert "The two tools give it another sign (Icarus 12 gives `$bits` of a port" in signed
+    assert "`localparam integer W = 8;`" in signed
+    # emit lint refuses `$bits` in suggested code; the advice writes the width as a number
+    assert "Write the width as a number" in signed
     assert "without losing bits" not in signed and "genvar" not in signed
     narrower = shaped((4, True), (32, True))  # d41genshift: `localparam LO = i << 2;`
     assert (

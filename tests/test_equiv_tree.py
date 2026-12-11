@@ -1554,11 +1554,8 @@ U4 = local("(U4)", "u", basic(3))  # an unsigned 4-bit loop variable
             "argsp": [{"type": "ARG", "exprp": [wr("(I)", "i")]}]})),
         # a `break` or `continue` (Verilator's JUMPGO)
         loop_with({"type": "JUMPGO", "blockp": "(J)"}),
-        # a step the wrong way (i < 8 counting down) and a step of 2
+        # a step the wrong way (i < 8 counting down)
         loop_with(step=-1),
-        [assign(wr("(I)", "i"), num(0)), {"type": "LOOP", "stmtsp": [
-            {"type": "LOOPTEST", "condp": [lt(rd("(I)", "i"), num(8))]}, v_at(rd("(I)", "i")),
-            assign(wr("(I)", "i"), ar("ADD", rd("(I)", "i"), num(2)))]}],
         # a start that is not a constant
         loop_with(start=rd("(V8)", "v")),
         # no start right before the loop
@@ -1576,6 +1573,22 @@ def test_a_loop_that_is_not_simple_gives_its_variable_every_value(
 ) -> None:
     got = judged(f8(*stmts, extra=(U4,)), SEGS, WPAR)
     assert got is not None and got.name == "f"
+
+
+def test_a_loop_step_of_two_is_bounded_by_the_covering_interval() -> None:
+    """#69: `i += 2` from 0 while `i < 8` covers [0, 7], which is inside an 8-bit vector."""
+    stmts = [
+        assign(wr("(I)", "i"), num(0)),
+        {
+            "type": "LOOP",
+            "stmtsp": [
+                {"type": "LOOPTEST", "condp": [lt(rd("(I)", "i"), num(8))]},
+                v_at(rd("(I)", "i")),
+                assign(wr("(I)", "i"), ar("ADD", rd("(I)", "i"), num(2))),
+            ],
+        },
+    ]
+    assert judged(f8(*stmts), SEGS, WPAR) is None
 
 
 @pytest.mark.parametrize(
@@ -2176,8 +2189,10 @@ def lone_local(
     *kids: dict[str, Any],
     verilator: et.ParamValues | None = None,
     simulator: et.ParamValues | None = None,
+    called: bool = True,
 ) -> et.Unknown | None:
-    tree = module(*NAMED, *kids)
+    extra = (call("(HC)", "(H)", "h", 9), call("(GC)", "(G)", "g", 8)) if called else ()
+    tree = module(*NAMED, *kids, *extra)
     return et.uncompared_local(
         tree, META, OURS, {} if verilator is None else verilator,
         LISTED if simulator is None else simulator,
@@ -2193,7 +2208,6 @@ ATTR_BITS = {"type": "ATTROF", "attrType": "DIM_BITS", "fromp": [rd("(AH)", "a")
         pytest.param(ar("SHIFTL", num(1), num(32)), UNTYPED, id="shift-1<<32"),
         pytest.param(ar("ADD", num(0xFF, "8'h"), num(1, "8'h")), UNTYPED, id="add-overflow"),
         pytest.param(ATTR_BITS, UNTYPED, id="bits-of-argument"),
-        pytest.param({"type": "NEGATE", "lhsp": [num(1)]}, UNTYPED, id="negative"),
         pytest.param(f8_call(num(3)), UNTYPED, id="a-call"),
         pytest.param(num(0x100000000, "?36?h"), UNTYPED, id="unsized-wider-than-32"),
         pytest.param(num(0x100000000, "?33?sh"), UNTYPED, id="unsized-decimal-2**32"),
@@ -2223,6 +2237,8 @@ def test_a_function_local_that_only_the_simulator_lists_must_be_a_number_as_writ
         pytest.param(num(0x100000000, "33'h"), basic(32), id="sized-wider-than-32"),
         pytest.param(num(7), INTEGER, id="integer"),
         pytest.param(num(0x7FFFFFFF, "?32?h"), UNTYPED, id="unsized-32-bits"),
+        pytest.param({"type": "NEGATE", "lhsp": [num(1)]}, UNTYPED, id="negative"),
+        pytest.param(ar("POW", num(2), num(4)), UNTYPED, id="two-to-the-four"),
     ],
 )
 def test_a_function_local_written_as_a_number_needs_no_comparison(
@@ -2706,8 +2722,12 @@ def test_a_loop_variable_or_a_function_variable_counts_as_a_number() -> None:
     # an argument of the function the call is in
     x = arg("(NX)", "x", basic(3))
     inside = fn("(NH)", "h", basic(7), x, call_of(ar("ADD", nref("(NX)", "x"), num(1, "4'h"))))
-    assert narrow(inside) is not None
-    assert narrow(fn("(NH)", "h", basic(7), x, call_of(nref("(NX)", "x")))) is None  # no operator
+    call_h = call_of(num(1, "4'h"), to="(NH)", name="h")
+    assert narrow(inside, un("ASSIGNW", call_h)) is not None
+    assert (
+        narrow(fn("(NH)", "h", basic(7), x, call_of(nref("(NX)", "x"))), un("ASSIGNW", call_h))
+        is None
+    )  # no operator
 
 
 def test_an_input_or_a_width_the_check_cannot_work_out_fails_closed() -> None:
@@ -2914,8 +2934,10 @@ def test_a_parameter_with_several_values_is_judged_with_each_instance_s_values()
     d = arg("(NH3D)", "d", w_minus_1())
     inside = fn("(NH3)", "h3", basic(7), d, cast_of(ar("ADD", nref("(NH3D)", "d"), num(1, "1'h")),
                                                     num(4)))  # fmt: skip
-    assert judged(use=inside) is None
-    assert judged(None, use=inside) is not None
+    call_h3 = un("ASSIGNW", call_of(num(0), to="(NH3)", name="h3"))
+    bundle = {"type": "BEGIN", "stmtsp": [inside, call_h3]}
+    assert judged(use=bundle) is None
+    assert judged(None, use=bundle) is not None
     # paths that do not pair one to one are not used
     assert judged({W_KEY: [(P4, 4), (P6, 6)], TOP_KEY: [(P6, 63), (P4, 15)]}) is not None
 
@@ -3240,3 +3262,82 @@ def test_one_narrow_instance_with_a_smaller_value_refuses_too() -> None:
     )
     several = {NL_KEY: [(P4, 14), (P6, 200)]}  # 14 + 1 fits 4 bits
     assert et.narrow_argument(tree, META, OURS, agreed, shapes, several) is None
+
+
+def test_an_uncalled_function_local_is_still_judged() -> None:
+    """A function with no FUNCREF still counts: Verilator's pre-V3Param tree of a constant-range
+    call (`wire [h(3):0] w`) holds the FUNC and no FUNCREF, so skipping 'uncalled' would miss
+    `localparam M = 1 << 32` (round 23)."""
+    shifted = h_with(m_local(ar("SHIFTL", num(1), num(32))))
+    assert lone_local(shifted, called=False) is not None
+    assert lone_local(shifted, called=True) is not None
+
+
+def test_a_hashed_signal_name_is_stripped_in_the_impure_message() -> None:
+    """#70: Verilator hashes some names (`cnt__Vhsh...`); the message shows the source name."""
+    hashed = var("(S)", "cnt__VhshABC123", 3, varType="VAR")
+    found = judge(hashed, rd_func(ref("(r3)", "(S)", "cnt__VhshABC123", 7)))
+    assert found is not None
+    assert "`cnt`" in found.sentence
+    assert "__Vhsh" not in found.sentence
+
+
+def test_clog2_of_a_plain_number_in_a_generate_if_is_fine() -> None:
+    """#69: the design's own `clog2()` with a constant argument is not an x source."""
+    arg = {"type": "ARG", "exprp": [number("?32?sh8")]}
+    clog = {"type": "FUNCREF", "name": "clog2", "loc": "e,4:8,4:13", "argsp": [arg]}
+    cond = op("EQ", clog, number("?32?sh4"))
+    assert et.x_condition(module(gen_if(cond)), META, OURS) is None
+
+
+def test_a_localparam_divisor_in_a_generate_condition_is_fine() -> None:
+    """#69: `/` or `%` by a localparam whose value is one CONST is a number."""
+    width = var("(Zp)", "Z", 3, varType="LPARAM", isParam=True, valuep=[number("?32?sh4", 3)])
+    cond = op("DIV", number("?32?sh8"), Z_REF)
+    assert et.x_condition(module(width, gen_if(cond)), META, OURS) is None
+    zero = var("(Zp)", "Z", 3, varType="LPARAM", isParam=True, valuep=[number("?32?sh0", 3)])
+    assert et.x_condition(module(zero, gen_if(cond)), META, OURS) is not None
+
+
+def test_a_loop_that_fills_a_vector_bit_by_bit_is_written_after() -> None:
+    """#69: `for (i = 0; i < 8; i++) t[i] = ...;` then a read of `t` is fine."""
+    idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
+    init = assign(w("(IX)", "i", 3), const("32'h0"))
+    test = {"type": "LOOPTEST", "condp": [ar("LT", r("(IX)", "i", 4), const("32'h8"))]}
+    bit = {"type": "SELBIT", "fromp": [w("(T)", "t", 5)], "bitp": [r("(IX)", "i", 5)]}
+    body = assign(bit, r("(I)", "a", 5))
+    step = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))
+    loop = {"type": "LOOP", "stmtsp": [test, body, step]}
+    tree = module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t()))
+    assert et.early_read(tree, META, OURS) is None
+    short = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h2")))
+    got = et.early_read(
+        module(
+            *TYPES,
+            T,
+            Y,
+            A,
+            S,
+            idx,
+            comb(init, {"type": "LOOP", "stmtsp": [test, body, short]}, read_t()),
+        ),
+        META,
+        OURS,
+    )
+    assert got is not None and got.name == "t"
+
+
+def test_a_full_case_over_untyped_localparam_labels_is_full() -> None:
+    """#69: a `case` without `default` whose labels are untyped localparams is still full."""
+    labels = [
+        var(f"(S{n})", f"S{n}", 3, varType="LPARAM", isParam=True, valuep=[const(f"2'h{n}")])
+        for n in range(4)
+    ]
+    items = [
+        {"type": "CASEITEM", "condsp": [r(f"(S{n})", f"S{n}", 4)], "stmtsp": [write_t_first()]}
+        for n in range(4)
+    ]
+    tree = module(*TYPES, T, Y, A, S, *labels, comb(case(*items), read_t()))
+    assert et.early_read(tree, META, OURS) is None
+    missing = module(*TYPES, T, Y, A, S, *labels[:3], comb(case(*items[:3]), read_t()))
+    assert et.early_read(missing, META, OURS) is not None

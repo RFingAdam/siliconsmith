@@ -28,6 +28,8 @@
 | [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) | Every open-source tool used or planned, its verified license, and how it is run. |
 | [NOTICE](../NOTICE) | Copyright and attributions. |
 | [CLAUDE.md](../CLAUDE.md) | Rules for AI agents and anyone implementing a milestone in this repository. |
+| [equiv-yosys-elab.md](equiv-yosys-elab.md) | Spike: Yosys 0.62 `write_rtlil` dump used to compare elaboration with the simulator (#67). |
+| [equiv-budget.md](equiv-budget.md) | Proof budget from cell count, idle/load protocol, and the FSM re-encode limit (#68). |
 
 ## The skills the agent reads
 

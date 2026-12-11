@@ -143,6 +143,24 @@ SYSTEM_TASKS = ("$readmemh", "$readmemb", "$test$plusargs", "$value$plusargs")
 # $countones and $countbits give a signed int in a simulator (and Verilator), an unsigned number in
 # Yosys 0.62: `$countones(x) > -1` is true in a simulator and false in the gates (round 24)
 _COUNT_CALL = re.compile(r"(?<![\w$])\$count(?:ones|bits)(?![\w$])", re.ASCII)
+
+
+def _count_is_risky(scan: str, start: int, end: int) -> bool:
+    """True if `$countones`/`$countbits` is a parameter value, a generate condition, or mixed
+    with a signed operand. A plain popcount (`assign y = $countones(a);`) is not (#69)."""
+    semi = scan.rfind(";", 0, start)
+    nxt = scan.find(";", end)
+    stmt = scan[semi + 1 : nxt if nxt >= 0 else len(scan)]
+    if re.search(r"\b(?:localparam|parameter)\b", stmt):
+        return True
+    if re.search(r"(?:>\s*-|<\s*-|\$signed|\bsigned\b)", stmt):
+        return True
+    before = scan[max(0, start - 120) : start]
+    always = max(before.rfind("always"), before.rfind("function"), before.rfind("task"))
+    gen = max(before.rfind("generate"), before.rfind("\nif"), before.rfind(" for"))
+    return bool(re.search(r"\b(?:if|for|case)\s*\(\s*$", before) and gen > always)
+
+
 # verilator lint codes whose warnings (fatal in our lint step) catch what a text scan cannot
 LINT_CODES_NOT_TO_HIDE = frozenset(
     {
@@ -515,8 +533,8 @@ def _scope_names(scan: str) -> set[str]:
 
 _FOR_HEADER = re.compile(r"(?<![\w$'])for\s*\(", re.ASCII)
 _LOOP_DECLARATION = re.compile(
-    r"(?:\s+(?:signed|unsigned)\b)?\s+[A-Za-z_][\w$]*\s*=(?!=)", re.ASCII
-)  # after the type word: `[signed|unsigned] NAME =`
+    r"(?:\s+(?:signed|unsigned)\b)?(?:\s+\[[^\]]+\])?\s+[A-Za-z_][\w$]*\s*=(?!=)", re.ASCII
+)  # after the type word: `[signed|unsigned] [range] NAME =` (`for (bit [3:0] i = 0; ...)`)
 
 
 def _loop_indexes(scan: str) -> set[int]:
@@ -1482,13 +1500,13 @@ def _refusal_in(name: str, text: str, hand: bool, myhdl: bool = False) -> Refusa
         at = scan.find(task)
         if at >= 0:
             return refuse(f"`{task}`", at)
-    count = _COUNT_CALL.search(scan)
-    if count is not None:
-        return refuse(
-            f"`{count.group(0)}`, whose result Yosys 0.62 reads as unsigned and a simulator as a "
-            "signed int",
-            count.start(),
-        )
+    for count in _COUNT_CALL.finditer(scan):
+        if _count_is_risky(scan, count.start(), count.end()):
+            return refuse(
+                f"`{count.group(0)}`, whose result Yosys 0.62 reads as unsigned and a simulator "
+                "as a signed int",
+                count.start(),
+            )
     for op in ("===", "!==", "==?", "!=?"):
         at = scan.find(op)
         if at >= 0:
@@ -1504,6 +1522,11 @@ def _refusal_in(name: str, text: str, hand: bool, myhdl: bool = False) -> Refusa
         if re.search(r"[zZ?]", digits) and not _wildcard_ok(scan, cases, m.start(), m.end()):
             return refuse(f"a literal with a z or ? digit (`{shown}`)", m.start())
         if not shown[0].isdigit() and _value(digits, m.group(1)) > UNSIZED_MAX:
+            if re.match(r"'\s*[sS]", shown):
+                return refuse(
+                    f"the unsized number `{shown}` (2**31 or more as a signed spelling)",
+                    m.start(),
+                )
             return refuse(f"the unsized number `{shown}` (2**31 or more)", m.start())
         unsized_bits = not shown[0].isdigit() and m.group(1) not in "dD"
         if unsized_bits and re.match(r"'\s*[sS]", shown):
@@ -1605,6 +1628,10 @@ _ADVICE = (
     ("function with an", "Return the value instead (several values as one concatenation): "
      "Icarus cannot compile a function argument that is not an input, and the check does not "
      "follow a value that a call writes back through one."),
+    ("2**31 or more as a signed spelling", "Give it a size (`32'sh8000_0000`): `'sh8000_0000` is "
+     "a signed spelling of 2**31, not the unsized decimal 2147483648 that Verilator reads as "
+     "negative. Icarus 12 extends from the written digits; Verilator, Yosys and the gates pad "
+     "with zeros."),
     ("unsized signed number", "Give it a size (`32'sh8`; `32'shF` is 15 and `4'shF` is -1 in "
      "every tool): Icarus 12 extends an unsized signed binary, octal or hex number from its "
      "written digits (`'sh8` is -8 there, `'shF` -1), while Verilator, Yosys and the gates pad it "

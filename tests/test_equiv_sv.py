@@ -226,6 +226,8 @@ def test_a_two_state_loop_index_declared_in_the_for_header_is_accepted(
     run of the loop: it never shows the 0 a two-state variable starts at (r15 ia20, ib17)."""
     index = f"{word}{sign} i = 0"
     ok(f"always_comb begin y = '0; for ({index}; i < 8; i++) y[i] = a[7-i]; end\n")
+    packed = f"{word}{sign} [3:0] i = 0"
+    ok(f"always_comb begin y = '0; for ({packed}; i < 8; i++) y[i] = a[7-i]; end\n")
     split = f"(\n  {index};\n  i < 8;\n  i = i + 1)"  # the header over several lines
     ok(f"always @* begin\n y = 0;\n for {split}\n y[i] = a[i];\nend\n")
     ok(f"always_ff @(posedge clk) for ({index}; i < 4; i++) q[i] <= d[3-i];\n")
@@ -334,6 +336,16 @@ def test_an_unsized_number_of_2_to_the_31_or_more_is_refused(lit: str) -> None:
     assert "Give it a size" in sv.plain_message(found)
 
 
+def test_a_signed_spelling_of_2_to_the_31_names_the_signed_cause() -> None:
+    """#70: `'sh8000_0000` is caught by the 2**31 rule; the message must fit a signed spelling,
+    not the unsized decimal that Verilator reads as negative."""
+    found = refused("assign o = 'sh8000_0000;", "2**31 or more as a signed spelling")
+    message = sv.plain_message(found)
+    assert "32'sh8000_0000" in message
+    assert "signed spelling of 2**31" in message
+    assert len(message) <= 2000
+
+
 @pytest.mark.parametrize(
     "lit", ["'sb1", "'shF", "'so7", "'sh8", "'Sh8", "'SB1", "'sH8000", "' sh 8", "'sh0_8", "'so4"]
 )
@@ -417,17 +429,34 @@ def test_an_unsized_number_of_32_bits_of_digits_or_a_sized_or_decimal_one_is_fin
     [
         ("localparam C = $countones(UW);", "$countones"),
         ("assign o = ($countones(a) > -1) ? a : ~a;", "$countones"),
+        ("assign o = $signed($countones(a));", "$countones"),
         ("localparam C = $countbits(UW, 1'b1);", "$countbits"),
         ("generate if ($countbits (UW, 1'b0) > -1) begin : g1 end endgenerate", "$countbits"),
     ],
 )
-def test_countones_and_countbits_are_refused(text: str, call: str) -> None:
+def test_countones_and_countbits_are_refused_when_they_can_steer(text: str, call: str) -> None:
     """Round 24 (s02, s06, s08, cntbits): a signed int in Icarus and Verilator, unsigned in Yosys
-    0.62, so `$countones(x) > -1` is true in a simulator and false in the gates."""
+    0.62, so `$countones(x) > -1` is true in a simulator and false in the gates. A parameter
+    value, a generate condition, or a mix with a signed operand still refuses (#69)."""
     found = refused(text, f"`{call}`, whose result Yosys 0.62 reads as unsigned")
     message = sv.plain_message(found)
     assert "Count with a `for` loop in a `function automatic integer` instead" in message
     assert "Remove it: it reads a file" not in message
+    assert len(message) <= 2000
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "assign o = $countones(a);",
+        "assign o = $countbits(a, 1'b1);",
+        "wire [3:0] n; assign n = $countones(ui_in); assign o = n;",
+    ],
+)
+def test_a_plain_popcount_is_accepted(text: str) -> None:
+    """#69: a popcount that is not a parameter, a generate condition, or mixed with a signed
+    operand is the same in every tool."""
+    ok(f"module m;\n{text}\nendmodule\n")
 
 
 def test_a_name_that_holds_countones_is_fine() -> None:

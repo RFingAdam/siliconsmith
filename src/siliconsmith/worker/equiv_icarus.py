@@ -355,19 +355,33 @@ def disagreement(simulator: Values, verilator: Values, ours: list[str]) -> Findi
     if not found:
         return None
     _, line, name, file, what, valued = min(found, key=lambda f: f[:3])
-    why = (
-        "which the other checks judge (a select outside the range inside a constant function "
-        "does this: the simulator reads x there, and an `if` or `!` can turn that x into a "
-        "defined value; so does an untyped localparam that overflows, which the simulator "
-        "makes wider): a simulator and the synthesis can then index, choose generate branches "
-        "and case items differently, so the check cannot vouch for the design. Compute it so "
-        "that every tool gives the same value: keep every select inside the declared range, "
-        "and give a localparam that can overflow a type or a size (`localparam [31:0] M = 1 "
-        "<< 31;`)"
-        if valued
-        else "so it cannot vouch for the design. Give every block that holds this parameter "
-        "a name (`begin : name`)"
-    )
+    bits_port = False
+    if valued:
+        mine, theirs = simulator[file, line, name], verilator[file, line, name]
+        icarus = {v for _, v in (mine or [])}
+        veri = {v for _, v in (theirs or [])}
+        bits_port = icarus == {0} and len(veri) == 1 and 1 <= next(iter(veri)) <= 128
+    if bits_port:
+        why = (
+            "because Icarus 12 gives `$bits` of a port the value 0 while Verilator gives the "
+            "port's width. Write the width as a number (`localparam integer W = 8;`)"
+        )
+    elif valued:
+        why = (
+            "which the other checks judge (a select outside the range inside a constant function "
+            "does this: the simulator reads x there, and an `if` or `!` can turn that x into a "
+            "defined value; so does an untyped localparam that overflows, which the simulator "
+            "makes wider): a simulator and the synthesis can then index, choose generate branches "
+            "and case items differently, so the check cannot vouch for the design. Compute it so "
+            "that every tool gives the same value: keep every select inside the declared range, "
+            "and give a localparam that can overflow a type or a size (`localparam [31:0] M = 1 "
+            "<< 31;`)"
+        )
+    else:
+        why = (
+            "so it cannot vouch for the design. Give every block that holds this parameter "
+            "a name (`begin : name`)"
+        )
     return Finding(
         file, line, f"the RTL ({file}, line {line}) gives the parameter `{name}` {what}, {why}"
     )
@@ -443,7 +457,11 @@ def shape_disagreement(simulator: Shapes, verilator: Shapes, ours: list[str]) ->
             "`localparam integer LO = i << 2;`)"
         )
     elif a[0] == b[0]:
-        cause = "the two tools give it another sign (Icarus makes `$bits` unsigned)"
+        cause = (
+            "the two tools give it another sign (Icarus 12 gives `$bits` of a port the value 0 "
+            "and treats `$bits` as unsigned). Write the width as a number "
+            "(`localparam integer W = 8;`)"
+        )
     else:
         cause = (
             "Icarus works out an untyped parameter's value without losing bits, so it is wider "
@@ -454,7 +472,7 @@ def shape_disagreement(simulator: Shapes, verilator: Shapes, ours: list[str]) ->
         line,
         f"the RTL ({file}, line {line}) gives the parameter `{name}` the same value but "
         f"{_bits(a)} in a simulator (Icarus) and {_bits(b)} in Verilator's elaboration and the "
-        f"gates ({where}): a concatenation, `$bits`, a reduction or `~` sees that, so the check "
+        f"gates ({where}): a concatenation, a reduction or `~` sees that, so the check "
         f"cannot vouch for the design. {cause[0].upper()}{cause[1:]}, and a select outside the "
         "range in a function that a range calls can change a width too. Give it a type or a "
         "size (`localparam [7:0] M = 8'hff + 8'h00;`) and keep every select inside the "

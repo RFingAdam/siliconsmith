@@ -67,9 +67,10 @@ gate-level simulation (`run_tests` with `gl=true`) is the check against simulati
                  netlist_modules, xz_constant,
     method       "equiv_induct" | "k-induction length L" | None
     message      one or two plain-English sentences; not_proven ends with "This is NOT a pass."
-    seconds      {tree, elab, stage1, initdep, base, stage4, total}: seconds per stage that ran
-                 (tree: Verilator's syntax tree and Icarus's elaboration, elab: Yosys's
-                 elaboration of the RTL)
+    seconds      {tree, guards, elab, stage1, initdep, base, stage4, total}: seconds per stage
+                 that ran (tree: Verilator's syntax tree and Icarus's elaboration, guards: the
+                 remaining Verilator lint of the combinational order, elab: Yosys's elaboration
+                 of the RTL)
     stage1       {status, proven, unproven, unproven_signals, unpaired_outputs} or None
     base         {status, run, cycle, differs} or None
     first_mismatch  {cycle, differs: [{signal, rtl, netlist}]} or None. Cycle 1 is power-up with
@@ -88,8 +89,9 @@ gate-level simulation (`run_tests` with `gl=true`) is the check against simulati
     detail       a few Yosys error lines (error and guard refusals)
     netlist_sha256  sha256 of the netlist bytes that were checked (the private copy)
 
-Time: every Yosys call is a subprocess with its own limit (`budget_s`, 120 s; Yosys's own
-`sat -timeout` is ignored), and the whole check has a deadline (`deadline_s`, 300 s). The two
+Time: every Yosys call is a subprocess with its own limit (`budget_s`, 120 s on a small
+design, grown from the netlist's cell count; Yosys's own `sat -timeout` is ignored), and the
+whole check has a deadline (`deadline_s`, 300 s, doubled when the per-call budget grows). The two
 searches from reset of stage 4 (the one-shot and the step-by-step search) run AT ONCE, as a race
 (`race_yosys`, `_per_side`), each with the time one call may take; the first answer that decides
 stops the other. Each call runs in the private `scratch` folder, which holds copies of the
@@ -138,8 +140,10 @@ from siliconsmith.worker.limits import (
 
 SEQ = 5  # induction length of equiv_simple / equiv_induct (and the base case: SEQ + 2 cycles)
 DEPTH = 32  # cycles of the referee from reset
-BUDGET_S = 120.0  # per Yosys call
-DEADLINE_S = 300.0  # the whole check
+BUDGET_S = 120.0  # per Yosys call (grows with cell count, see budget_for)
+DEADLINE_S = 300.0  # the whole check (doubled when the per-call budget grows)
+CELL_BUDGET_DIVISOR = 20.0  # extra seconds per cell on the per-call budget
+CELL_BUDGET_EXTRA_MAX = 180.0  # cap on that extra, so a huge netlist still finishes
 # How often the race of the two searches from reset (stage 4, `race_yosys`) looks whether one
 # has ended.
 POLL_S = 0.05
@@ -181,7 +185,7 @@ def run_yosys(cwd: Path, script: str, tag: str, timeout: float) -> tuple[int | N
     return None, ""  # unreachable: a race reports every script
 
 
-def _stop(proc: subprocess.Popen[bytes]) -> None:
+def _stop(proc: subprocess.Popen[Any]) -> None:
     """Kill a script's whole process group (it was started in a session of its own) and reap
     it: nothing it started keeps running."""
     with contextlib.suppress(ProcessLookupError, PermissionError):
@@ -257,16 +261,41 @@ def in_turn(run: YosysRunner) -> YosysRace:
     return race
 
 
+def budget_for(
+    cells: int | None, base: float = BUDGET_S, deadline: float = DEADLINE_S
+) -> tuple[float, float]:
+    """Per-call and whole-check limits from the netlist's cell count.
+
+    A small design keeps `base` (120 s) and `deadline` (300 s). A larger one gets up to 180 s
+    extra on each Yosys call (`cells / 20`, capped) and twice the whole-check deadline, so an
+    8x8 multiply, a register file or a 4-entry FIFO can finish on an idle host (#68)."""
+    if cells is None or cells <= 0:
+        return base, deadline
+    extra = min(CELL_BUDGET_EXTRA_MAX, cells / CELL_BUDGET_DIVISOR)
+    return base + extra, deadline * 2.0
+
+
+def _cell_count(netlist: str) -> int | None:
+    """How many sky130 standard cells the netlist instantiates, else None."""
+    n = len(re.findall(r"sky130_fd_sc_hd__", netlist))
+    return n or None
+
+
 class Clock:
     """A limit per Yosys call (`budget`) inside a limit for the whole check (`deadline`)."""
 
     def __init__(self, budget: float, deadline: float) -> None:
         self.budget = budget
+        self.deadline = deadline
         self.end = time.monotonic() + deadline
 
     def left(self) -> float:
         """Seconds the next Yosys call may take; 0 once the deadline has passed."""
         return max(0.0, min(self.budget, self.end - time.monotonic()))
+
+    def remaining(self) -> float:
+        """Seconds left of the whole check; 0 once the deadline has passed."""
+        return max(0.0, self.end - time.monotonic())
 
 
 def _when(cycle: object) -> str:
@@ -693,6 +722,11 @@ def _hdl_function(label: str, work: Path = Path("/work")) -> str:
 
 COMB_LINT_TIMEOUT_S = float(emit.TOOL_TIMEOUT_S)  # the same as the emit lint
 log = logging.getLogger(__name__)
+# Seconds the next Verilator/Icarus guard run may take (the check's remaining time, capped at
+# COMB_LINT_TIMEOUT_S). Tests monkeypatch `_run_verilator`/`_run_icarus` with two-argument
+# lambdas, so the limit is not a new argument: `_tree_checks` and the comb/hidden lints set it
+# from the clock before they call those functions.
+_guard_timeout_s: float | None = None
 
 
 @dataclass(frozen=True)
@@ -703,6 +737,13 @@ class LintRun:
     code: int
     output: str
     timed_out: bool = False
+
+
+def _tool_limit() -> float:
+    """Seconds the next Verilator or Icarus guard run may take."""
+    if _guard_timeout_s is None:
+        return COMB_LINT_TIMEOUT_S
+    return max(0.0, min(COMB_LINT_TIMEOUT_S, _guard_timeout_s))
 
 
 def _run_verilator(argv: list[str], cwd: Path) -> LintRun | None:
@@ -716,17 +757,36 @@ def _run_icarus(argv: list[str], cwd: Path) -> LintRun | None:
 
 
 def _run_tool(argv: list[str], cwd: Path) -> LintRun | None:
-    """Run a tool with the emit lint's time limit; None only if it could not be STARTED."""
+    """Run a tool with the guard's remaining time (capped at the emit lint's 120 s).
+
+    The process is its own session and process group, like `race_yosys`: at the limit the whole
+    group is killed (`verilator_bin`, `ivl` and anything they started), so nothing is left
+    running after a time-out (#70). None only if the tool could not be STARTED."""
+    limit = _tool_limit()
+    if limit <= 0:
+        return LintRun(-1, "", True)
     try:
-        proc = subprocess.run(
-            argv, cwd=cwd, capture_output=True, text=True, timeout=COMB_LINT_TIMEOUT_S, check=False
+        proc = subprocess.Popen(
+            argv,
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
         )
-    except subprocess.TimeoutExpired as exc:
-        partial = exc.stderr or exc.stdout or ""
-        return LintRun(-1, partial if isinstance(partial, str) else partial.decode("latin-1"), True)
     except OSError:
         return None
-    return LintRun(proc.returncode, proc.stderr + "\n" + proc.stdout)
+    try:
+        stdout, stderr = proc.communicate(timeout=limit)
+    except subprocess.TimeoutExpired:
+        _stop(proc)
+        stdout, stderr = "", ""
+        with contextlib.suppress(Exception):
+            got = proc.communicate()
+            stdout, stderr = got[0] or "", got[1] or ""
+        return LintRun(-1, stderr or stdout or "", True)
+    return LintRun(proc.returncode, (stderr or "") + "\n" + (stdout or ""))
 
 
 def _comb_order(scratch: Path, sources: list[tuple[str, str]], name: str) -> tuple[str, str] | None:
@@ -778,7 +838,7 @@ def _comb_order(scratch: Path, sources: list[tuple[str, str]], name: str) -> tup
         return (
             "time_limit",
             f"the lint that looks for a combinational block reading a signal before it writes "
-            f"it did not finish within {COMB_LINT_TIMEOUT_S:.0f} s.",
+            f"it did not finish within {_tool_limit():.0f} s.",
         )
     errors = [item for item in found if item["severity"] == "error"]
     if errors or run.code != 0:
@@ -850,7 +910,7 @@ def _hidden_lint(
         return (
             "time_limit",
             f"the lint of the RTL without its comments did not finish within "
-            f"{COMB_LINT_TIMEOUT_S:.0f} s.",
+            f"{_tool_limit():.0f} s.",
         )
     errors = [item for item in found if item["severity"] == "error"]
     if errors or run.code != 0:
@@ -964,6 +1024,8 @@ def _tree_checks(r: _Run, sources: list[tuple[str, str]], name: str) -> dict[str
         "--timescale", "1ns/1ps", "-Wno-DECLFILENAME", "--top-module", top, "project.v",
         f"{name}.v",
     ]  # fmt: skip
+    global _guard_timeout_s
+    _guard_timeout_s = r.clock.remaining()
     t0 = time.monotonic()
     run = _run_verilator(command, folder)
     r.timed("tree", t0)
@@ -986,7 +1048,7 @@ def _tree_checks(r: _Run, sources: list[tuple[str, str]], name: str) -> dict[str
         return refuse(
             "time_limit",
             "the check of the functions in the RTL (Verilator) did not finish within "
-            f"{COMB_LINT_TIMEOUT_S:.0f} s.",
+            f"{_tool_limit():.0f} s.",
         )
     if run.code != 0:
         lines = [x for x in run.output.splitlines() if x.strip()]
@@ -1038,6 +1100,9 @@ def _tree_checks(r: _Run, sources: list[tuple[str, str]], name: str) -> dict[str
     t0 = time.monotonic()
     code, text = r.yosys(elab, equiv_script.elaboration(name), "elab", r.clock.left())
     r.timed("elab", t0)
+    crash = _elab_crash(code, text)
+    if crash is not None:
+        return refuse("guard_sim_synth_differ", crash)
     failure = equiv_parse.guard_failure(code, text)
     if failure is not None:
         return r.failed(failure, "Could not read the RTL's elaboration")
@@ -1046,11 +1111,16 @@ def _tree_checks(r: _Run, sources: list[tuple[str, str]], name: str) -> dict[str
     what = "the elaboration of the RTL"
     try:
         rtlil = (elab / "elab.il").read_text("latin-1")
+        if "module" not in rtlil:
+            raise equiv_elab.ElabError("the elaborated RTLIL is unreadable")
         differ = equiv_elab.unmatched(tree, meta, rtlil, cleaned)
+        yosys_vs = equiv_elab.disagreement(rtlil, simulated, list(cleaned))
     except (OSError, ValueError, equiv_elab.ElabError, equiv_tree.TreeError, RecursionError) as exc:
         return unreadable(f"{type(exc).__name__}: {exc}", what)
     if differ is not None:
         return refuse("guard_sim_synth_differ", differ)
+    if yosys_vs is not None:
+        return refuse("guard_sim_synth_differ", yosys_vs)
     if found is not None:
         return refuse("guard_sim_synth_differ", f"{found.sentence}.")
     if early is not None:
@@ -1073,6 +1143,32 @@ def _tree_checks(r: _Run, sources: list[tuple[str, str]], name: str) -> dict[str
 _REAL_TO_X = re.compile(
     r"^(?:([^:\s]+):(\d+): )?Warning: converting real value (\S+) to binary \d+'x", re.M
 )
+
+
+def _elab_crash(code: int | None, log_text: str) -> str | None:
+    """The sentence when Yosys crashed while elaborating the RTL, else None.
+
+    A syntax error or a guard refusal stays `yosys_failed` (`equiv_parse.guard_failure`). A
+    crash (killed by a signal, an assertion, an abort) on an inlined function whose constant
+    local feeds a nested call is `not_proven` with that construct named (#70), never an
+    `error` that looks like a tool failure the user cannot fix."""
+    if code == 0 or code is None:
+        return None
+    lower = log_text.lower()
+    crashed = (
+        (isinstance(code, int) and (code < 0 or code >= 128))
+        or "assert" in lower
+        or "aborted" in lower
+        or "internal error" in lower
+        or "std::" in log_text
+    )
+    if not crashed:
+        return None
+    return (
+        "Yosys crashed while elaborating the RTL (an inlined function with a constant local "
+        "that feeds a nested call). Move the nested call out of the function, or write the "
+        "local as a module-level localparam"
+    )
 
 
 def _yosys_real_x(log_text: str) -> str | None:
@@ -1105,7 +1201,14 @@ def _yosys_real_x(log_text: str) -> str | None:
     )
 
 
-_OUT_OF_BOUNDS = re.compile(r"^(?:([^:\s]+):(\d+): )?Warning: (.*out of bounds.*)$", re.M)
+# Yosys warns "out of bounds" for more than a select (a truncated constant, a shift amount).
+# Only a range select, a memory, or an array access is x in a simulator (#70).
+_OUT_OF_BOUNDS = re.compile(
+    r"^(?:([^:\s]+):(\d+): )?Warning: ("
+    r"(?:Range select\b.*|Memory\b.*|.*\barray\b.*|.*\bindex\b.*)"
+    r"out of bounds.*)$",
+    re.M,
+)
 
 
 def _yosys_outside(log_text: str) -> str | None:
@@ -1213,6 +1316,8 @@ def _icarus_checks(
         "iverilog", "-g2012", "-Wselect-range", "-o", "sim.vvp", "-s", f"tt_um_{name}",
         "project.v", f"{name}.v",
     ]  # fmt: skip
+    global _guard_timeout_s
+    _guard_timeout_s = r.clock.remaining()
     run = _run_icarus(command, folder)
     if run is None:
         log.warning("iverilog could not be started: the simulator's constants were not checked")
@@ -1225,7 +1330,7 @@ def _icarus_checks(
         return refuse(
             "time_limit",
             "the simulator (Icarus) did not compile the RTL within "
-            f"{COMB_LINT_TIMEOUT_S:.0f} s, so the check cannot see its constants.",
+            f"{_tool_limit():.0f} s, so the check cannot see its constants.",
         )
     ours = list(cleaned)
     try:
@@ -1280,6 +1385,7 @@ def check(
     yosys: YosysRunner = run_yosys,
     strict_core: bool = True,
     race: YosysRace | None = None,
+    cells: int | None = None,
 ) -> dict[str, Any]:
     """Check the RTL in `rtl_dir` (`project.v`, `<name>.v`) against the netlist FILE `netlist`.
 
@@ -1312,6 +1418,7 @@ def check(
             t0,
             strict_core,
             race,
+            cells,
         )
     except Exception as exc:
         failed = _Run(scratch, yosys, Clock(budget_s, deadline_s), t0, race)
@@ -1335,7 +1442,9 @@ def _check(
     t0: float,
     strict_core: bool,
     race: YosysRace | None,
+    cells: int | None,
 ) -> dict[str, Any]:
+    global _guard_timeout_s
     scratch.mkdir(parents=True, exist_ok=True)
     r = _Run(scratch, yosys, Clock(budget_s, deadline_s), t0, race)
     try:
@@ -1349,6 +1458,13 @@ def _check(
         text = data.decode("latin-1")
     except OSError as exc:
         return r.verdict("error", "bad_input", f"The files to check could not be read ({exc}).")
+
+    counted = cells if cells is not None else _cell_count(text)
+    if cells is not None or (budget_s == BUDGET_S and deadline_s == DEADLINE_S):
+        budget_s, deadline_s = budget_for(counted, budget_s, deadline_s)
+        r.clock = Clock(budget_s, deadline_s)
+    r.out["budget_s"] = budget_s
+    r.out["deadline_s"] = deadline_s
 
     # stage 0: the netlist must not contain x/z constants (our synthesis ties undefined inputs low)
     if (bad := equiv_parse.xz_constant(text)) is not None:
@@ -1391,15 +1507,25 @@ def _check(
                 f"Could not prove equivalence: "
                 f"{equiv_sv.plain_message(found, _hdl_function(found.label))}",
             )
-        refused = _tree_checks(r, sources, name)
-        if refused is not None:
-            return refused
-        comb = _comb_order(scratch, sources, name)
-        if comb is not None:
-            return r.verdict("not_proven", comb[0], f"Could not prove equivalence: {comb[1]}")
-        hidden = _hidden_lint(scratch, sources, name)
-        if hidden is not None:
-            return r.verdict("not_proven", hidden[0], f"Could not prove equivalence: {hidden[1]}")
+        t_guards = time.monotonic()
+        _guard_timeout_s = r.clock.remaining()
+        try:
+            refused = _tree_checks(r, sources, name)
+            if refused is not None:
+                return refused
+            _guard_timeout_s = r.clock.remaining()
+            comb = _comb_order(scratch, sources, name)
+            if comb is not None:
+                return r.verdict("not_proven", comb[0], f"Could not prove equivalence: {comb[1]}")
+            _guard_timeout_s = r.clock.remaining()
+            hidden = _hidden_lint(scratch, sources, name)
+            if hidden is not None:
+                return r.verdict(
+                    "not_proven", hidden[0], f"Could not prove equivalence: {hidden[1]}"
+                )
+        finally:
+            r.out["seconds"]["guards"] = round(time.monotonic() - t_guards, 2)
+            _guard_timeout_s = None
         for fname, text in sources:  # the proof reads these cleaned copies
             (scratch / fname).write_bytes(equiv_sv.clean(text).encode("latin-1"))
     except OSError as exc:
@@ -1559,7 +1685,10 @@ def _proven_path(
         )
     t4 = time.monotonic()
     # The RTL without its initial values: stage 2 showed they change nothing from cycle 2 on, and
-    # an `init` would fix a power-up value that the RTL's x power-up must leave open.
+    # an `init` would fix a power-up value that the RTL's x power-up must leave open. The referee
+    # stays `cycles` deep (32): shrinking it to seq+3 made the independent check weaker than the
+    # fixture logs and the k-induction fallback, and the cell-count budget (#68) is what gives
+    # arithmetic more time.
     noinit = equiv_script.stash(equiv_script.gold(name, "rtl_noinit"), name, "gold")
     ref = _miter(r, "bmc", noinit, gate, "per_side", "base", cycles)
     r.timed("stage4", t4)
@@ -1709,7 +1838,11 @@ def _kinduction_path(
         )
     elif s1.get("unproven"):
         why, reason = (
-            f"{s1['unproven']} point(s) could not be proven ({', '.join(unproven[:8])})",
+            f"{s1['unproven']} point(s) could not be proven ({', '.join(unproven[:8])}). "
+            "A beginner `case` state machine that synthesis re-encodes (Yosys's `fsm` pass, "
+            "often to one-hot) leaves state bits the induction cannot pair, so k-induction "
+            "does not close: run gate-level simulation (`run_tests` with gl=True) for the "
+            "reset and power-up behaviour those bits affect",
             "unproven_points",
         )
     else:
@@ -1764,6 +1897,8 @@ def run(request: dict[str, Any]) -> dict[str, Any]:
         return result
     out_dir = run_dir / "out"
     netlist = out_dir / synth.SYNTH_DIR / f"tt_um_{name}.v"
+    stat = outcome.get("stat") if isinstance(outcome.get("stat"), dict) else {}
+    cells = stat.get("cells") if isinstance(stat, dict) else None
     result["equiv"] = check(
         out_dir,
         name,
@@ -1771,6 +1906,7 @@ def run(request: dict[str, Any]) -> dict[str, Any]:
         out_dir / EQUIV_DIR,
         deadline_s=deadline_s,
         strict_core=frontend != "myhdl",
+        cells=cells if isinstance(cells, int) else None,
     )
     return result
 

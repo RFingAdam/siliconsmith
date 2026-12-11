@@ -336,9 +336,10 @@ _GUARD_HINTS = {
         "memories are the hard cases), or rely on gate-level simulation (run_tests with gl=True)."
     ),
     "unproven_points": (
-        "Not proven is not wrong: the solver could not decide these points. Make the logic "
-        "simpler, keep register names the same, or rely on gate-level simulation "
-        "(run_tests with gl=True)."
+        "Not proven is not wrong: the solver could not decide these points. A beginner `case` "
+        "state machine that synthesis re-encodes (Yosys's `fsm` pass, often to one-hot) leaves "
+        "state bits the induction cannot pair. Run gate-level simulation (run_tests with "
+        "gl=True) for the reset and power-up behaviour those bits affect."
     ),
     "power_up_dependent": (
         "Reset every register that feeds an output with rst_n, then call check_equivalence again."
@@ -628,8 +629,9 @@ supported, or the proof ran out of time. What is proven: the gates implement the
 Yosys reads it, with comments, attributes and \
 macros out of the way (synthesis did not change your logic). A simulator can read some \
 constructs differently from Yosys. The tool refuses the common ones as not proven and names \
-them: macros and `include, bit/int types (a loop index declared in a for header with no range, \
-for (int i = 0; ...), is fine), unique/priority, casex, ===, x or z literals, delays \
+them: macros and `include, bit/int types (a loop index declared in a for header, \
+for (int i = 0; ...) or for (bit [3:0] i = 0; ...), is fine), unique/priority, casex, ===, \
+x or z literals, delays \
 (#), characters outside plain ASCII, a back-tick or a double quote inside an escaped \
 identifier (\\v`X, \\M": Icarus expands a macro there, and Verilator and Icarus spell the quote \
 differently), a parameter name of 128 characters or more as Verilator encodes it, where each \
@@ -662,10 +664,11 @@ other constant in your files \
 that Verilator works out with an x bit (8'd5 / 8'd0 in an assign; with or without an always \
 block), a constant select or array index outside the declared \
 range, even on a signal (ui_in[9]) or in a branch that a constant never selects (A[6] of a 4-bit \
-A), a / or % whose divisor is not a plain nonzero number (a localparam is not one: W / B is \
-refused), a ** whose base is not a plain nonzero number and whose exponent is not a plain number \
-of 0 or more, or a call of one of your functions in the condition of a generate if, case or for \
-(compute the value in a localparam first), a call of one of your functions with constant \
+A), a / or % whose divisor is not a plain nonzero number (a localparam whose value is one \
+number counts as one), a ** whose base is not a plain nonzero number and whose exponent is not \
+a plain number of 0 or more, or a call of one of your functions other than clog2 of a plain \
+number in the condition of a generate if, case or for (compute any other call in a localparam \
+first), a call of one of your functions with constant \
 arguments anywhere but in the value of a parameter or localparam (its range or type is not its \
 value) when the function reads a vector at a computed index that the check cannot prove inside \
 the declared range, or divides by a value it cannot prove nonzero, or when such a proven function \
@@ -676,10 +679,11 @@ all-x integer) (proven: an index from a simple \
 for loop inside the range, an input argument whose declared width fits, constants and parameters \
 with one value and constant selects of these (k[1:0]), also through + - *, so rev(8'h81) with \
 for (i = 0; i < 8; i++) is fine; not proven: a 3-bit index into 4 bits, a loop to i <= 8 over 8 \
-bits, v[i - 1] from i = 0, a signed argument as index, a loop step other than 1, a while loop \
-(write a for loop), a $bits bound, any operator other than + - * (a shift, ^, &, |: write \
-v[7 - i], not v[i ^ 7]), a call as an argument, another local or an array element as index, \
-even through a select (v[m[0]], v[loc[1:0]]); a simulator works the call out itself: compute it \
+bits, v[i - 1] from i = 0, a signed argument as index, a while loop \
+(write a for loop), a fill literal '1/'0, a call as an argument, another local or an array \
+element as index, even through a select (v[m[0]], v[loc[1:0]]); a loop step other than 1, a \
+$bits bound, a shift or ^ whose covering interval stays inside the range can be proven; a \
+simulator works the call out itself: compute it \
 in an integer localparam first; such a call in a real or string parameter is refused too), a \
 real (as above: also a real or untyped parameter or localparam whose value is not a plain \
 number in both tools, such as an untyped string, and a time or typedef one, though a \
@@ -712,8 +716,10 @@ positive; write 32'd2147483648), an unsized signed binary, octal or hex number (
 Icarus 12 extends its written digits, so 'sh8 is -8 there and +8 in Verilator, Yosys and the \
 gates; write 32'sh8), an unsized binary, octal or hex number whose digits, leading zeros \
 included, need more than 32 bits ('h0_0000_000F: 32 bits wide in Icarus and Verilator, 36 in \
-Yosys; write 36'h0_0000_000F or 'hF), $countones and $countbits (a signed int in a simulator, \
-unsigned in Yosys 0.62, so $countones(x) > -1 differs; count with a loop), a function \
+Yosys; write 36'h0_0000_000F or 'hF), $countones and $countbits as a parameter value, a \
+generate condition, or mixed with a signed \
+operand (a signed int in a simulator, unsigned in Yosys 0.62, so $countones(x) > -1 differs; a \
+plain popcount assign y = $countones(a) is fine), a function \
 argument narrower than the function's input, or the operand of a size or type cast (8'(x), \
 int'(x)) narrower than the cast, with a part that reads no signal (numbers, parameters, genvars, \
 a for loop's variable, a function's own variables and inputs) whose +, -, *, <<, **, ~ or unary \
@@ -759,9 +765,12 @@ enum is 0 there, 16 in Verilator and the gates); \
 a $signed() expression connected to a wider input port, which Icarus pads with zeros and Yosys \
 extends by its sign (connect a signed wire of the port's width instead); a case item with a \
 constant part that carries past its own width (case (w) LAST + 1'b1: with a 4-bit LAST, which \
-Yosys 0.62 works out at 4 bits); a for loop that starts from a sized number narrower than its \
-integer or signed variable with the top bit set (i = 4'd8, which Yosys 0.62 extends by the \
-variable's sign: start from an unsized number); a select outside \
+Yosys 0.62 works out at 4 bits); a for loop that starts from a sized number narrower than \
+32 bits (i = 4'd8: Yosys 0.62 \
+makes the loop variable as wide as that start, not a 32-bit integer, so a later i + 1 can \
+lose a carry; start from an unsized number); Yosys 0.62 also works a constant function's \
+case expression out at its own width, and makes a loop variable declared narrower than its \
+start value wider; a select outside \
 the range inside a constant function, \
 also in a parameter's value, which Yosys 0.62 evaluates to an undefined value: the gates \
 can differ even \
@@ -798,9 +807,14 @@ wider result) and a signed compare of the same operands ($signed(a) < $signed(b)
 an if chain, a ?: or separate assigns alike, also from Amaranth (a.as_signed() < b.as_signed()) \
 or MyHDL (a.signed() < b.signed()): write the compare from the sign bits instead \
 (lt = (a[3] != b[3]) ? a[3] : (a < b) for 4-bit a and b).\n\
-It uses time limits of 120 s per proof step and 300 s for the check, on top of the synthesis \
-time (up to 900 s). Typical time: seconds for a small design (a counter takes about 10 s), a \
-minute or more for memories and wide multipliers, which can end as not proven. The netlist is \
+It uses time limits of 120 s per proof step and 300 s for the check on a small design, on top of \
+the synthesis time (up to 900 s). A larger netlist gets extra time from its cell count (up to \
+180 s more per Yosys call, and twice the 300 s deadline); the verdict names the budget it used. \
+Typical time: seconds for a small design (a counter takes about 10 s), a minute or more for \
+memories and wide multipliers, which can end as not proven. The check also compares each \
+parameter's value and width as Yosys elaborates it (write_rtlil after hierarchy) with the \
+simulator's, and refuses a disagreement. A beginner case state machine that synthesis \
+re-encodes can end as not proven (unproven points): run gate-level simulation. The netlist is \
 not saved (use synthesize for that); the ledger records the verdict and the netlist hash.
 """
 

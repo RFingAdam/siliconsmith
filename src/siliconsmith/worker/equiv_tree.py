@@ -179,7 +179,9 @@ def _scan(
             param = var.get("isParam") is True or var.get("varType") in PARAM_TYPES
             if why is None and not own and not param:
                 verb, tail = ("writes", _WRITES) if n.get("access") == "WR" else ("reads", _READS)
-                why = f"{verb} `{var.get('name')}` {here}, {tail}"
+                shown = re.sub(r"__Vhsh\w*", "", str(var.get("name", "?")))
+                shown = re.sub(r"__V\w+$", "", shown) or "a signal"
+                why = f"{verb} `{shown}` {here}, {tail}"
         if "taskp" in n:
             called = look_up(n, "taskp")
             if called.get("type") not in ("FUNC", "TASK"):
@@ -552,37 +554,78 @@ _GENERATE_CONDITIONS = {
 _EARLY_CONST = re.compile(r"^(?:\?(\d+)\?|(\d+)')(s?)([bodh])([0-9a-fA-F_]+)$")
 
 
-def _number(node: dict[str, Any] | None) -> tuple[int, bool] | None:
-    """`(value, negative)` of a CONST node that is a plain number (no x or z bit), else None."""
-    if node is None or node.get("type") != "CONST":
+def _number(
+    node: dict[str, Any] | None, variables: dict[str, dict[str, Any]] | None = None
+) -> tuple[int, bool] | None:
+    """`(value, negative)` of a CONST node that is a plain number (no x or z bit), else None.
+
+    A VARREF of a localparam or parameter whose value is one CONST is that number, so a generate
+    condition can divide by a localparam (#69). `$clog2` of a plain number is also a number."""
+    if node is None:
         return None
-    match = _EARLY_CONST.match(str(node.get("name", "")))
-    if match is None:
-        return None
-    width = int(match.group(1) or match.group(2))
-    value = int(match.group(5).replace("_", ""), _BASES[match.group(4)])
-    negative = bool(match.group(3)) and width > 0 and (value >> (width - 1)) & 1 == 1
-    return value, negative
+    kind = node.get("type")
+    if kind == "CONST":
+        match = _EARLY_CONST.match(str(node.get("name", "")))
+        if match is None:
+            return None
+        width = int(match.group(1) or match.group(2))
+        value = int(match.group(5).replace("_", ""), _BASES[match.group(4)])
+        negative = bool(match.group(3)) and width > 0 and (value >> (width - 1)) & 1 == 1
+        return value, negative
+    if kind == "CLOG2":
+        inner = _number(_only(node, "lhsp") or _only(node, "fromp"), variables)
+        if inner is None or inner[1] or inner[0] < 1:
+            return None
+        n = inner[0] - 1
+        bits = 0
+        while n:
+            bits += 1
+            n >>= 1
+        return bits, False
+    if kind == "VARREF" and variables is not None:
+        var = variables.get(str(node.get("varp")))
+        if var is None or var.get("varType") not in _PARAMETER_VALUES:
+            return None
+        values = var.get("valuep") or []
+        if len(values) != 1 or not isinstance(values[0], dict):
+            return None
+        return _number(values[0], variables)
+    return None
 
 
-def _x_operator(node: dict[str, Any]) -> str | None:
+def _x_operator(
+    node: dict[str, Any], variables: dict[str, dict[str, Any]] | None = None
+) -> str | None:
     """What makes `node` able to give x for some values of its operands, or None: a `/` or `%`
     whose divisor is not a plain nonzero number, a `**` whose base is not a plain nonzero number
-    and whose exponent is not a plain non-negative number (`0 ** -1`), or a function call."""
+    and whose exponent is not a plain non-negative number (`0 ** -1`), or a function call.
+
+    A localparam used as a divisor counts as a number when its value is one CONST (#69). The
+    design's own `clog2()` with constant arguments is `$clog2` by another name: not an x source
+    when every argument is a plain number."""
     kind = node.get("type")
     if kind in _DIVIDES:
-        divisor = _number(_only(node, "rhsp"))
+        divisor = _number(_only(node, "rhsp"), variables)
         if divisor is None or divisor[0] == 0:
             return "a `/` or `%` whose divisor is not a plain nonzero number"
     elif kind in _POWERS:
-        base, exponent = _number(_only(node, "lhsp")), _number(_only(node, "rhsp"))
+        base, exponent = (
+            _number(_only(node, "lhsp"), variables),
+            _number(_only(node, "rhsp"), variables),
+        )
         if (base is None or base[0] == 0) and (exponent is None or exponent[1]):
             return (
                 "a `**` whose base is not a plain nonzero number and whose exponent is not a "
                 "plain number of 0 or more"
             )
     elif kind == "FUNCREF":
-        return f"a call of the function `{node.get('name', '?')}`"
+        name = str(node.get("name", "?"))
+        args = [a for a in node.get("argsp") or [] if isinstance(a, dict)]
+        exprs = [_only(a, "exprp") for a in args]
+        numbers = exprs and all(_number(e, variables) is not None for e in exprs)
+        if name in {"clog2", "clog2_"} and numbers:
+            return None
+        return f"a call of the function `{name}`"
     return None
 
 
@@ -602,6 +645,9 @@ def x_condition(tree: Any, meta: Any, ours: list[str]) -> Unknown | None:
     if not isinstance(tree, dict):
         raise TreeError("the tree is not an object")
     files = _file_letters(meta)
+    variables = {
+        str(n["addr"]): n for n in _subtree(tree) if n.get("type") == "VAR" and "addr" in n
+    }
     found: list[tuple[int, int, int, str, str]] = []
     for node in _subtree(tree):
         keys = _GENERATE_CONDITIONS.get(str(node.get("type")))
@@ -612,7 +658,7 @@ def x_condition(tree: Any, meta: Any, ours: list[str]) -> Unknown | None:
             if not isinstance(roots, list):
                 raise TreeError(f"a `{node.get('type')}` node has an unexpected `{key}`")
             for inner in (n for root in roots if isinstance(root, dict) for n in _subtree(root)):
-                what = _x_operator(inner)
+                what = _x_operator(inner, variables)
                 if what is None:
                     continue
                 file, line, col = _place(inner if "loc" in inner else node, files)
@@ -855,7 +901,7 @@ class _Ranges:
             if var.get("direction") != "INPUT" or addr in self.written:
                 return None  # a local can be read before it is written: x, not its type
             return declared
-        if kind in ("SELBIT", "SELEXTRACT"):  # a constant select inside the range: unsigned
+        if kind in ("SELBIT", "SELEXTRACT", "SELPLUS"):  # a constant select inside the range
             source = _only(node, "fromp")
             if source is None or source.get("type") != "VARREF":
                 return None  # a select of a select, of an element, of an expression
@@ -866,6 +912,14 @@ class _Ranges:
                 # that is not itself an operand: a local or the function's result (x before it
                 # is written), an argument the function writes, an unagreed parameter
             span = self.dims(source)
+            if kind == "SELPLUS":
+                base = self._exact(_only(node, "bitp") or _only(node, "leftp"))
+                plus_w = self._exact(_only(node, "widthp") or _only(node, "rightp"))
+                if span is None or base is None or plus_w is None or plus_w < 1:
+                    return None
+                if not (span[0] <= base and base + plus_w - 1 <= span[1]):
+                    return None
+                return _Val(0, (1 << plus_w) - 1, plus_w, False, True)
             ends = (
                 [self._exact(_only(node, "bitp"))]
                 if kind == "SELBIT"
@@ -874,8 +928,41 @@ class _Ranges:
             if span is None or any(e is None or not span[0] <= e <= span[1] for e in ends):
                 return None
             known = [e for e in ends if e is not None]
-            width = max(known) - min(known) + 1
-            return _Val(0, (1 << width) - 1, width, False, True)
+            extract_w = max(known) - min(known) + 1
+            return _Val(0, (1 << extract_w) - 1, extract_w, False, True)
+        if kind == "ATTROF":  # `$bits` of a vector: one number
+            bits_of = _only(node, "fromp") or _only(node, "lhsp")
+            if bits_of is None:
+                return None
+            sized = self._leaf(bits_of)
+            if sized is None:
+                return None
+            return _Val(sized.width, sized.width, max(sized.width.bit_length(), 1), False, True)
+        if kind == "CLOG2":
+            inner_node = _only(node, "lhsp") or _only(node, "fromp")
+            if inner_node is None:
+                return None
+            inner = self._leaf(inner_node)
+            if inner is None or inner.lo != inner.hi or inner.lo < 1:
+                got = self.value(inner_node)
+                if got is None or got.lo != got.hi or got.lo < 1:
+                    return None
+                inner = got
+            n = inner.lo - 1
+            bits = 0
+            while n:
+                bits += 1
+                n >>= 1
+            return _Val(bits, bits, max(bits.bit_length(), 1), False, True)
+        if kind == "XOR":
+            left, right = _only(node, "lhsp"), _only(node, "rhsp")
+            if left is None or right is None:
+                return None
+            a, b = self._leaf(left), self._leaf(right)
+            if a is None or b is None or a.lo != a.hi or b.lo != b.hi:
+                return None
+            xor_v = a.lo ^ b.lo
+            return _Val(xor_v, xor_v, max(a.width, b.width), False, xor_v >= 0)
         return None
 
     def value(self, node: dict[str, Any]) -> _Val | None:
@@ -944,7 +1031,7 @@ class _Ranges:
         return str(target.get("varp")), value
 
     def _step(self, stmt: dict[str, Any], addr: str) -> int | None:
-        """+1 or -1 if `stmt` is `i = i + 1` (`1 + i`) or `i = i - 1` of the variable `addr`."""
+        """The constant step of `i = i + K` or `i = i - K` of the variable `addr`, else None."""
         got = self._assigned(stmt)
         if got is None or got[0] != addr or got[1].get("type") not in ("ADD", "SUB"):
             return None
@@ -955,13 +1042,20 @@ class _Ranges:
         def is_var(n: dict[str, Any]) -> bool:
             return n.get("type") == "VARREF" and str(n.get("varp")) == addr
 
-        def one(n: dict[str, Any]) -> bool:
+        def const(n: dict[str, Any]) -> int | None:
             leaf = self._leaf(n) if n.get("type") == "CONST" else None
-            return leaf is not None and leaf.lo == 1
+            return leaf.lo if leaf is not None and leaf.lo == leaf.hi else None
 
         if got[1]["type"] == "SUB":
-            return -1 if is_var(left) and one(right) else None
-        return 1 if (is_var(left) and one(right)) or (one(left) and is_var(right)) else None
+            k = const(right)
+            return None if not is_var(left) or k is None or k == 0 else -k
+        if is_var(left):
+            k = const(right)
+            return k if k else None
+        if is_var(right):
+            k = const(left)
+            return k if k else None
+        return None
 
     def _loop(self, init: dict[str, Any], loop: dict[str, Any]) -> None:
         stmts = loop.get("stmtsp") or []
@@ -1000,12 +1094,14 @@ class _Ranges:
             if mine and node.get("access") != "RD":
                 return
         whole = declared.signed is True and bound.signed is True
-        if step == 1 and op in ("<", "<="):
+        # A step other than ±1 is bounded by the covering interval of the sequence (#69): every
+        # value the body sees lies in [lo, hi], which is sound for in_range.
+        if step > 0 and op in ("<", "<="):
             stop = c if op == "<" else c + 1
             lo, hi = c0, stop - 1
             if stop > declared.hi or not (whole or (c0 >= 0 and bound.plain and c >= 0)):
                 return
-        elif step == -1 and op in (">", ">="):
+        elif step < 0 and op in (">", ">="):
             stop = c if op == ">" else c - 1
             lo, hi = stop + 1, c0
             if stop < declared.lo or not (whole or (stop >= 0 and bound.plain)):
@@ -2000,14 +2096,55 @@ def narrow_argument(
             held[addr] = [s for _, s in values]
     loops = _loop_values(nodes)
     widths = _Widths(variables, functions, known, held, loops, typedefs)
-    constant = _function_locals(tree) | _loop_variables(nodes, variables)
-    # every (value, shape) of a parameter that has more than one: one per instance or loop pass
+    loop_vars = _loop_variables(nodes, variables)
+    func_vars = _function_locals(tree)
+    func_inputs = {
+        addr
+        for addr in func_vars
+        if variables.get(addr) is not None and variables[addr].get("direction") == "INPUT"
+    }
+    var_func: dict[str, str] = {}
+    for faddr, func in functions.items():
+        for n in _subtree(func):
+            if n.get("type") == "VAR" and "addr" in n:
+                var_func[str(n["addr"])] = faddr
+
+    def arg_is_const_expr(root: dict[str, Any]) -> bool:
+        for node in _subtree(root):
+            if node.get("type") != "VARREF":
+                continue
+            addr = str(node.get("varp"))
+            var = variables.get(addr)
+            kind = var.get("varType") if var is not None else None
+            if var is not None and kind not in PARAM_TYPES and addr not in loop_vars:
+                return False
+        return True
+
+    const_called = {
+        str(n.get("taskp"))
+        for n in nodes
+        if n.get("type") == "FUNCREF"
+        and all(arg_is_const_expr(a) for a in n.get("argsp") or [] if isinstance(a, dict))
+    }
+    # A function's own inputs count as constants only when some call of that function passes
+    # constant arguments (`sum5 = 5'(a + b)` with signal args is then not a narrow_argument)
+    # (#69). Loop variables still count.
+    constant = (
+        (func_vars - func_inputs)
+        | loop_vars
+        | {addr for addr in func_inputs if var_func.get(addr) in const_called}
+    )
+    # every (value, shape) of a parameter that has more than one: one per instance or loop pass,
+    # kept by path so a 64-pass generate does not mix W of instance 1 with LAST of instance 2.
     options: dict[str, list[tuple[int, tuple[int, bool]]]] = {}
+    path_options: dict[str, dict[Path, tuple[int, tuple[int, bool]]]] = {}
     for addr, key in keys.items():
         numbers, sizes = (several or {}).get(key), shapes.get(key)
         if not numbers or not sizes or [p for p, _ in numbers] != [p for p, _ in sizes]:
             continue
-        pairs = sorted({(n, s) for (_, n), (_, s) in zip(numbers, sizes, strict=True)})
+        by_path = {p: (n, s) for (p, n), (p2, s) in zip(numbers, sizes, strict=True) if p == p2}
+        path_options[addr] = by_path
+        pairs = sorted(set(by_path.values()))
         if len(pairs) > 1:
             options[addr] = pairs
 
@@ -2052,23 +2189,36 @@ def narrow_argument(
         return sorted(found)
 
     def cases(node: dict[str, Any]) -> list[_Widths]:
-        """The widths to judge `node` with: one per choice of the value and shape of each
-        parameter of `options` that it reads (every instance's own values among them), or
-        `widths` alone when there is none or more than `_MAX_CASES` choices (fail closed)."""
+        """The widths to judge `node` with: one per instance path of the parameters it reads,
+        pairing each generate pass with its own values (#69), or `widths` alone when there is
+        none or more than `_MAX_CASES` paths (fail closed)."""
         chosen = reads(node) if options else []
-        count = 1
+        if not chosen:
+            return [widths]
+        paths: set[Path] | None = None
         for addr in chosen:
-            count *= len(options[addr])
-        if not chosen or count > _MAX_CASES:
+            have = set(path_options.get(addr, {}))
+            paths = have if paths is None else paths & have
+        if not paths or len(paths) > _MAX_CASES:
             return [widths]
         got = []
-        for pick in itertools.product(*(options[addr] for addr in chosen)):
-            numbers = {addr: n for addr, (n, _) in zip(chosen, pick, strict=True)}
-            sizes = {addr: [s] for addr, (_, s) in zip(chosen, pick, strict=True)}
+        for path in sorted(paths):
+            numbers = {
+                addr: path_options[addr][path][0]
+                for addr in chosen
+                if path in path_options.get(addr, {})
+            }
+            sizes = {
+                addr: [path_options[addr][path][1]]
+                for addr in chosen
+                if path in path_options.get(addr, {})
+            }
+            if len(numbers) != len(chosen):
+                continue
             got.append(
                 _Widths(variables, functions, known | numbers, held | sizes, loops, typedefs)
             )
-        return got
+        return got or [widths]
 
     def folds(root: dict[str, Any]) -> bool:
         """True if `root` reads no signal: Yosys can work it out to a number first. A signal is
@@ -2216,7 +2366,8 @@ def narrow_argument(
         line,
         f"the RTL ({file}, line {line}) {what} {widths_text}, and a part of it that reads no "
         "signal (numbers, parameters, genvars, a `for` loop's variable or a function's own "
-        f"variables) holds {holds}, whose value the check cannot prove the same at every "
+        "inputs, counted as constants only when some call of that function passes constant "
+        f"arguments) holds {holds}, whose value the check cannot prove the same at every "
         f"width. A simulator works the {noun} out at "
         f"the {target}'s width, Yosys 0.62 works such a part out at the {noun}'s own width "
         "first, so a carry, a borrow or the high bits of `~` can be lost in the gates "
@@ -2295,17 +2446,37 @@ def _literal(node: dict[str, Any]) -> bool:
     return match is not None and match.group(1) in (None, "32")
 
 
+def _simple_const_expr(node: dict[str, Any]) -> bool:
+    """A number as written, a negated literal (`-1`), or `2 ** 4` of two literals (#69)."""
+    kind = node.get("type")
+    if kind == "CONST":
+        return _literal(node)
+    if kind == "NEGATE":
+        inner = _only(node, "lhsp")
+        return inner is not None and _literal(inner)
+    if kind in _POWERS:
+        left, right = _only(node, "lhsp"), _only(node, "rhsp")
+        return left is not None and right is not None and _literal(left) and _literal(right)
+    return False
+
+
 def _written_as_number(var: dict[str, Any]) -> bool:
     """A parameter's VAR (in the tree before V3Param) whose value is one number as written
     (`_literal`) and whose type is an integer or a bit vector with a range of such numbers, or
     none: every tool reads it as the same number of the same width."""
     values = var.get("valuep")
     values = values if isinstance(values, list) else [values]
-    if len(values) != 1 or not isinstance(values[0], dict) or not _literal(values[0]):
+    if len(values) != 1 or not isinstance(values[0], dict) or not _simple_const_expr(values[0]):
         return False
     for node in _subtree(var):
         kind = node.get("type")
-        if node is var or kind == "RANGE" or (kind == "CONST" and _literal(node)):
+        if (
+            node is var
+            or kind == "RANGE"
+            or (kind == "CONST" and _literal(node))
+            or kind == "NEGATE"
+            or kind in _POWERS
+        ):
             continue
         if kind != "BASICDTYPE" or node.get("keyword") not in _LOCAL_TYPES:
             return False
@@ -2570,10 +2741,87 @@ class _Walk:
     # statements ---------------------------------------------------------------------------
 
     def block(self, items: list[Any] | None, done: dict[str, int]) -> dict[str, int]:
-        for item in items or []:
-            if isinstance(item, dict):
-                done = self.stmt(item, done)
+        seq = [i for i in items or [] if isinstance(i, dict)]
+        i = 0
+        while i < len(seq):
+            cur, nxt = seq[i], seq[i + 1] if i + 1 < len(seq) else None
+            filled = self._bit_fill(cur, nxt, done) if nxt is not None else None
+            if filled is not None:
+                done = filled
+                i += 2
+                continue
+            done = self.stmt(cur, done)
+            i += 1
         return done
+
+    def _bit_fill(
+        self, init: dict[str, Any], loop: dict[str, Any], done: dict[str, int]
+    ) -> dict[str, int] | None:
+        """If this is `i = 0; for (i < N; i++) v[i] = ...`, mark v's bits 0..N-1 written (#69)."""
+        if loop.get("type") != "LOOP":
+            return None
+        start = _assigned(init)
+        stmts = [s for s in loop.get("stmtsp") or [] if isinstance(s, dict)]
+        if start is None or len(stmts) < 2:
+            return None
+        test, body, last = stmts[0], stmts[1:-1], stmts[-1]
+        if test.get("type") != "LOOPTEST":
+            return None
+        idx = start[0]
+        c0 = _const(start[1])
+        stepped = _assigned(last)
+        step_ok = False
+        if stepped is not None and stepped[0] == idx and stepped[1].get("type") == "ADD":
+            left, right = _only(stepped[1], "lhsp"), _only(stepped[1], "rhsp")
+            step_ok = _const(right) == 1 or _const(left) == 1
+        if c0 is None or not step_ok:
+            return None
+        cond = _only(test, "condp")
+        if cond is None or str(cond.get("type")) not in {"LT", "LTE", "LTS", "LTES"}:
+            return None
+        left, right = _only(cond, "lhsp"), _only(cond, "rhsp")
+        if left is None or left.get("type") != "VARREF" or str(left.get("varp")) != idx:
+            return None
+        n = _const(right)
+        if n is None:
+            return None
+        hi = n - 1 if str(cond.get("type")) in {"LT", "LTS"} else n
+        if c0 > hi:
+            return None
+        assigns = [s for s in body if s.get("type") == "ASSIGN"]
+        if not assigns and len(body) == 1 and body[0].get("type") == "BEGIN":
+            assigns = [
+                s
+                for s in body[0].get("stmtsp") or []
+                if isinstance(s, dict) and s.get("type") == "ASSIGN"
+            ]
+        if len(assigns) != 1:
+            return None
+        lhs = _only(assigns[0], "lhsp")
+        if lhs is None or lhs.get("type") != "SELBIT":
+            return None
+        vec, bit = _only(lhs, "fromp"), _only(lhs, "bitp")
+        if (
+            vec is None
+            or vec.get("type") != "VARREF"
+            or bit is None
+            or bit.get("type") != "VARREF"
+            or str(bit.get("varp")) != idx
+        ):
+            return None
+        # Write the loop index first so `t[i] = ...` is not an early read of `i`.
+        after = self.stmt(init, done)
+        self.read(_only(test, "condp"), after)
+        self.read(_only(assigns[0], "rhsp"), after)
+        var = self.var(vec)
+        addr = str(var["addr"])
+        bits = after.get(addr, 0)
+        for k in range(c0, hi + 1):
+            bits |= 1 << k
+        whole = self.full(var)
+        if whole != ALL and bits & whole == whole:
+            bits = ALL
+        return {**after, addr: bits}
 
     def stmt(self, node: dict[str, Any], done: dict[str, int]) -> dict[str, int]:
         kind = node.get("type")
@@ -2664,9 +2912,26 @@ class _Walk:
         wild = node.get("kwd") == "casez"
         covered: set[int] = set()
         for label in labels:
-            match = re.match(r"^(\d+)'s?([bh])([0-9a-fA-FzZ?_]+)$", str(label.get("name", "")))
-            if label.get("type") != "CONST" or match is None or int(match.group(1)) != width:
+            node = label
+            if label.get("type") == "VARREF":
+                var = self.nodes.get(str(label.get("varp")))
+                values = (var or {}).get("valuep") or []
+                if len(values) != 1 or not isinstance(values[0], dict):
+                    return False
+                node = values[0]
+            if node.get("type") != "CONST":
                 return False
+            name = str(node.get("name", ""))
+            match = re.match(r"^(\d+)'s?([bh])([0-9a-fA-FzZ?_]+)$", name)
+            early = _EARLY_CONST.match(name)
+            if match is None:
+                if early is None:
+                    return False
+                value = int(early.group(5).replace("_", ""), _BASES[early.group(4)])
+                covered.add(value & ((1 << width) - 1))
+                continue
+            if int(match.group(1)) != width:
+                return False  # a wider label never matches a narrower expression (3'h4 vs 2 bits)
             digits = match.group(3).replace("_", "")
             per = 1 if match.group(2) == "b" else 4
             bits = "".join(
