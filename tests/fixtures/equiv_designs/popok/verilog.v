@@ -12,5 +12,5 @@ module popok (
   assign ones = $countones(ui_in);
   assign uo_out = ones[7:0];
   assign uio_out = 8'd0; assign uio_oe = 8'd0;
-  wire _unused = &{1'b0, uio_in, ena, clk, rst_n};
+  wire _unused = &{1'b0, ones[31:8], uio_in, ena, clk, rst_n};
 endmodule
