@@ -91,6 +91,23 @@ def test_missing_verilog_core_is_a_design_error_naming_the_file(fake_work: Path)
     assert "does not exist" in result["python_error"]["msg"]
 
 
+def test_the_verilog_core_is_copied_byte_for_byte(
+    fake_work: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lone CR and bytes that are not UTF-8 must reach `out/` as they are: the equivalence
+    check reads that copy, and a simulator reads the original."""
+    raw = b"// c\rassign y = a;\r\n// caf\xe9 \xff\n"
+    (fake_work / "src" / "chip.v").write_bytes(raw)
+
+    def stop(*_args: object, **_kw: object) -> None:
+        raise RuntimeError("stop after the copy (no yosys on the host)")
+
+    monkeypatch.setattr(worker_emit, "_yosys_ports", stop)
+    with pytest.raises(RuntimeError, match="stop after the copy"):
+        worker_emit.emit(request(fake_work))
+    assert (fake_work / "build" / ".ss" / "r1" / "out" / "chip.v").read_bytes() == raw
+
+
 def test_missing_design_file_for_python_frontends(fake_work: Path) -> None:
     for frontend in ("myhdl",):  # amaranth needs the container's seed script first
         result = worker_emit.emit(request(fake_work, frontend=frontend))
@@ -233,3 +250,28 @@ def test_sandbox_guard_needs_init_and_readonly_root(
     tmp_path: Path, comm: str, root_opts: str, expected: bool
 ) -> None:
     assert worker_emit.in_sandbox(_fake_proc(tmp_path, comm, root_opts)) is expected
+
+
+def test_only_the_amaranth_core_skips_width_and_incomplete_case_warnings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands: list[list[str]] = []
+
+    def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(worker_emit.subprocess, "run", fake_run)
+    for frontend in ("amaranth", "myhdl", "verilog"):
+        worker_emit._lint(
+            tmp_path,
+            "chip",
+            generated=frontend != "verilog",
+            frontend=frontend,
+            **worker_emit._amaranth_exemptions(frontend),
+        )
+    amaranth, myhdl, verilog = commands
+    skipped = {"-Wno-WIDTHEXPAND", "-Wno-WIDTHTRUNC", "-Wno-CASEINCOMPLETE"}
+    assert skipped <= set(amaranth)
+    assert not skipped & set(myhdl)
+    assert not skipped & set(verilog)

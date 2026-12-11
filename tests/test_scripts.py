@@ -257,3 +257,30 @@ def test_trailers_reads_git_log_and_pr_body(
     _add(git_repo, "a.txt", "3")
     _commit(git_repo, "bad change\n\nCo-authored-by: Bot <bot@example.com>")
     assert mod.main(["check_trailers.py", base]) == 1
+
+
+# run_equiv_corpus
+
+
+def test_equiv_corpus_loads_a_folder_and_a_jsonl(tmp_path: Path, load_script: Any) -> None:
+    mod = load_script("run_equiv_corpus")
+    case = tmp_path / "seeded"
+    (case / "src").mkdir(parents=True)
+    (case / "expected.json").write_text('{"never": "equivalent"}\n')
+    (case / "src" / "project.v").write_text("module tt_um_seeded; endmodule\n")
+    found = list(mod.load_cases(tmp_path))
+    assert found == [
+        {
+            "name": "seeded",
+            "rtl_dir": str(case / "src"),
+            "netlist": None,
+            "never": "equivalent",
+            "verdict": None,
+        }
+    ]
+    jsonl = tmp_path / "cases.jsonl"
+    jsonl.write_text('{"name": "x", "rtl_dir": "src", "netlist": "n.v", "never": "equivalent"}\n')
+    assert next(iter(mod.load_cases(jsonl)))["name"] == "x"
+    assert mod.classify("equivalent", {"never": "equivalent"}) == "unsound"
+    assert mod.classify("not_proven", {"never": "equivalent"}) == "ok"
+    assert mod.classify("not_proven", {"verdict": "equivalent"}) == "mismatch"

@@ -47,6 +47,7 @@ SPECIAL.update(
     {
         "tests/fixtures/synth/myhdl_latch_core.v": APACHE,
         "tests/fixtures/synth/myhdl_nested_core.v": APACHE,
+        "tests/fixtures/equiv_myhdl/ok/mycomb.v": APACHE,
     }
 )
 
