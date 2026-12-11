@@ -17,9 +17,10 @@ parameter \M 32'00000000000000000000000000001000
 
 `equiv_elab.parameters` reads every `parameter \NAME W'bits` that has an `\src` attribute on the
 same or a preceding line, and maps `(file, line, name)` to the integer value and the written
-width. `equiv_elab.disagreement` then compares those values with Icarus's, the same way
-`equiv_icarus.disagreement` compares Icarus with Verilator. Unreadable RTLIL is fail-closed
-(`not_proven`).
+width. Yosys copies a default into each element of an instance array with no `\src` (`INV` on
+`arradd`, `K` on `arrnest`); those are skipped, not compared. `equiv_elab.disagreement` then
+compares the sourced values with Icarus's, the same way `equiv_icarus.disagreement` compares
+Icarus with Verilator. An empty dump is fail-closed (`not_proven`).
 
 `read_verilog -dump_ast2` and `-dump_vlog2` were not used: they dump before `hierarchy`, so they
 do not name instance paths, and their format is not stable across Yosys 0.62 patches. `$paramod`

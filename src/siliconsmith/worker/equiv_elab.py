@@ -368,7 +368,8 @@ def unmatched(tree: Any, meta: Any, rtlil: str, cleaned: dict[str, str]) -> str 
 # `write_rtlil` after `hierarchy` emits each parameter with its `src` attribute (file and line)
 # and a binary value (`parameter \WIDTH 32'000...1000`). That is the dump the spike kept:
 # `$paramod` names lose the source line, `-dump_ast2` is before simplify, and `-dump_vlog2` has
-# no per-instance values. Fail closed if a `parameter` line has no readable `src` or bits.
+# no per-instance values. A default copied into an instance-array element has no `src` and is
+# skipped. An empty dump is fail-closed.
 _RTLIL_PARAM = re.compile(r"^\s*parameter\s+\\(\S+)\s+(\d+)'([01xXzZ]+)\s*$")
 
 
@@ -384,9 +385,11 @@ class YosysParam(NamedTuple):
 
 
 def parameters(rtlil: str) -> list[YosysParam]:
-    """Every `parameter` in Yosys's `write_rtlil` of the elaborated RTL, with the source file
-    and line of the `src` attribute in front of it. Raises `ElabError` if a parameter has no
-    readable source or bits (fail closed: the check cannot compare Yosys with the simulator)."""
+    """Every `parameter` in Yosys's `write_rtlil` of the elaborated RTL that has a readable
+    `src` attribute in front of it. Yosys copies a default into each element of an instance
+    array with no `src` (`INV` on `arradd`, `K` on `arrnest`); those are skipped, not compared.
+    An empty dump raises `ElabError` (fail closed: the check cannot compare Yosys with the
+    simulator)."""
     if not rtlil.strip():
         raise ElabError("the elaborated RTLIL is unreadable")
     found: list[YosysParam] = []
@@ -406,10 +409,10 @@ def parameters(rtlil: str) -> list[YosysParam]:
         value = None if any(c in bits.lower() for c in "xz") else int(bits, 2)
         parts = [part for src in sources for part in src.split("|")]
         place = _SRC_PART.match(parts[-1]) if parts else None
-        if place is None:
-            raise ElabError(f"parameter `{name}` in the elaborated RTL has no readable source")
-        found.append(YosysParam(place.group(1), int(place.group(2)), name, value, width))
         sources = []
+        if place is None:
+            continue
+        found.append(YosysParam(place.group(1), int(place.group(2)), name, value, width))
     return found
 
 

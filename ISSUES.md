@@ -175,7 +175,7 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ### Follow-up [#67](https://github.com/RFingAdam/siliconsmith/issues/67): Yosys-vs-simulator comparison
 **Labels:** `track:digital` `milestone:M1` `synth`
 - [x] Spike report: Yosys 0.62 `write_rtlil` after `hierarchy` gives per-instance `parameter \NAME W'bits` with `\src` file and line (`docs/equiv-yosys-elab.md`). Fixtures `wcat`, `wsum`, `k07`, `kd4`, `kp1`, `sgnarg`, `loopst`, `genst`, `typeparam`, `clogarg`, `enumcast` and `clogrange` are listed there.
-- [x] Worker comparison (`equiv_elab.parameters` / `equiv_elab.disagreement`) under the same time budget, fail closed when the RTLIL is unreadable. Existing refused and equivalent fixtures stay so.
+- [x] Worker comparison (`equiv_elab.parameters` / `equiv_elab.disagreement`) under the same time budget, fail closed when the RTLIL is empty. A parameter with no `\src` (Yosys instance-array default) is skipped. Existing refused and equivalent fixtures stay so.
 - [x] Narrow-width rules that the dump does not replace stay: `narrow_argument` still refuses a function argument that carries at its own width, and a generate loop that starts narrower than 32 bits (the dump does not name the genvar width of the loop header).
 - [x] Tool DESCRIPTION, chip-design-loop skill, beginner guide, PLAN and ISSUES say what is now compared.
 - [ ] Soundness corpus 0 unsound, and no new refusal of ordinary code: both sets live outside the repo; `scripts/run_equiv_corpus.py` takes a path. Not run on this change (no corpus checkout).

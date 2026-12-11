@@ -977,8 +977,9 @@ REFUSAL_ADVICE = {
     # that starts from a 4-bit localparam gives an integer loop variable 4 bits in Yosys 0.62
     "sgnarg": "(sgnarg.v, line 18) calls the function `g` with an argument that is 8 bits wide, "
     "narrower than the function's input (16 bits), and a part of it that reads no signal "
-    "(numbers, parameters, genvars, a `for` loop's variable or a function's own variables) holds "
-    "`-`, whose value",
+    "(numbers, parameters, genvars, a `for` loop's variable or a function's own inputs, counted "
+    "as constants only when some call of that function passes constant arguments) holds `-`, "
+    "whose value",
     "loopst": "(loopst.v, line 25) calls the function `f` with an argument that is 4 bits wide, "
     "narrower than the function's input (8 bits)",
     # Round 27 (genst and typeparam equivalent at 6da0a89, with Icarus RTL and gates differing):

@@ -10,7 +10,8 @@ module forbit (
   logic [7:0] y;
   always_comb begin
     y = '0;
-    for (bit [3:0] i = 0; i < 8; i++) y[i] = ui_in[7-i];
+    // The header is 4 bits; the 8-bit vectors need a 3-bit index (WIDTHTRUNC otherwise).
+    for (bit [3:0] i = 0; i < 8; i++) y[i[2:0]] = ui_in[~i[2:0]];
   end
   assign uo_out = y;
   assign uio_out = 8'd0; assign uio_oe = 8'd0;

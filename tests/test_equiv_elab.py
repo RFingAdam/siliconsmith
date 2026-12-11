@@ -435,10 +435,16 @@ def test_parameters_reads_src_and_bits() -> None:
 
 
 def test_an_unreadable_parameter_fails_closed() -> None:
-    with pytest.raises(ee.ElabError):
-        ee.parameters("module \\m\n  parameter \\W 32'1\nend\n")
+    """An empty dump is unreadable. A parameter with no `src` is a Yosys copy (instance-array
+    default) and is skipped, not a refusal of a legal design."""
     with pytest.raises(ee.ElabError):
         ee.parameters("")
+    mixed = (
+        "module \\m\n  parameter \\INV 1'0\n"
+        '  attribute \\src "core.v:4.3-4.20"\n'
+        "  parameter \\WIDTH 32'00000000000000000000000000001000\nend\n"
+    )
+    assert ee.parameters(mixed) == [ee.YosysParam("core.v", 4, "WIDTH", 8, 32)]
 
 
 def test_yosys_vs_simulator_disagreement_names_the_parameter() -> None:

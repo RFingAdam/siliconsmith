@@ -11,7 +11,7 @@ module deadfnx (
     localparam M = 1 << 32;
     h = a + M;
   endfunction
-  assign uo_out = h(3);
+  assign uo_out = h(32'd3)[7:0];
   assign uio_out = 8'd0; assign uio_oe = 8'd0;
-  wire _unused = &{1'b0, uio_in, ena, clk, rst_n};
+  wire _unused = &{1'b0, ui_in, uio_in, ena, clk, rst_n};
 endmodule
