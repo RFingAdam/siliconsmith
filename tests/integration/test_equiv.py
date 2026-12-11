@@ -996,7 +996,9 @@ REFUSAL_ADVICE = {
     "popsgn": "`$countones`, whose result Yosys 0.62 reads as unsigned",
     "lpdivx": "`/` or `%` whose divisor is not a plain nonzero number",
     "deadasn": "the call of `f`",
-    "deadfnx": "declares the localparam `M` inside the function `h`",
+    # Called, so both tools list M; they disagree on 1<<32 (Icarus 2**32, Verilator 0).
+    "deadfnx": "(deadfnx.v, line 11) gives the parameter `M` the value 4294967296 in a simulator "
+    "(Icarus) but 0 in Verilator's elaboration",
 }
 
 
