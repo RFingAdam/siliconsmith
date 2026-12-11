@@ -161,7 +161,9 @@ def _read_verilog_core(name: str) -> str:
         raise DesignError(f"src/{name}.v", f"src/{name}.v does not exist")
     if path.stat().st_size > MAX_CORE_BYTES:
         raise DesignError(f"src/{name}.v", f"src/{name}.v is larger than {MAX_CORE_BYTES} bytes")
-    return path.read_text(encoding="utf-8", errors="replace")
+    # Bytes, one character per byte (latin-1): no newline translation and nothing replaced, so the
+    # copy in `out/` that synthesis and the equivalence check read is the file a simulator reads.
+    return path.read_bytes().decode("latin-1")
 
 
 def _core_header(author: str, name: str) -> str:
@@ -231,6 +233,13 @@ def _ports_json(ports: dict[str, tuple[str, int]]) -> dict[str, dict[str, Any]]:
 # -- step 4: lint --------------------------------------------------------------------------
 
 
+def _amaranth_exemptions(frontend: str) -> dict[str, bool]:
+    """Warnings Verilator must not report for the Amaranth-generated core (never for Verilog or
+    MyHDL): the agent cannot fix them in its Amaranth source."""
+    amaranth = frontend == "amaranth"
+    return {"width_checks": not amaranth, "case_checks": not amaranth}
+
+
 def _lint(
     out_dir: Path,
     name: str,
@@ -238,6 +247,7 @@ def _lint(
     generated: bool,
     core_only: bool = False,
     width_checks: bool = True,
+    case_checks: bool = True,
     frontend: str = "",
 ) -> list[dict[str, Any]]:
     """Run Verilator over the wrapper and the core (or over the core alone).
@@ -266,6 +276,10 @@ def _lint(
         # smallest width, so `x == 0` on a 3-bit x reads as a width mismatch in the generated
         # text. The agent cannot fix that in its Amaranth source, so skip those two warnings.
         command += ["-Wno-WIDTHEXPAND", "-Wno-WIDTHTRUNC"]
+    if not case_checks:
+        # Amaranth's `m.FSM` is written as a `case` over the state with no `default`, which
+        # Verilator reports as CASEINCOMPLETE. The agent cannot add a default to generated text.
+        command += ["-Wno-CASEINCOMPLETE"]
     if core_only:
         command.append(f"{name}.v")
     else:
@@ -412,7 +426,10 @@ def _emit(request: dict[str, Any]) -> dict[str, Any]:
                 f"the Verilog generated from {entry} is larger than {MAX_GENERATED_BYTES} bytes",
             ),
         )
-    (out_dir / f"{name}.v").write_text(text, encoding="utf-8")
+    if generated:
+        (out_dir / f"{name}.v").write_text(text, encoding="utf-8")
+    else:
+        (out_dir / f"{name}.v").write_bytes(text.encode("latin-1"))  # see _read_verilog_core
 
     # 2. the core's ports
     ports, error = _yosys_ports(out_dir, name, [f"{name}.v"], name, "core.json")
@@ -469,7 +486,7 @@ def _emit(request: dict[str, Any]) -> dict[str, Any]:
 
     # 4. lint
     found = _lint(
-        out_dir, name, generated=generated, width_checks=frontend != "amaranth", frontend=frontend
+        out_dir, name, generated=generated, frontend=frontend, **_amaranth_exemptions(frontend)
     )
     found += _yosys_check(out_dir, name, frontend)
     return _result(

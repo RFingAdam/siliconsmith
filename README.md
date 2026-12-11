@@ -10,11 +10,11 @@
 [See it work](#see-it-work) · [How it works](#how-it-works) · [Status](#status) · [Quick start](#quick-start) · [Tools](#tools) · [Honest limits](#honest-limits) · [Docs](#documentation)
 
 Describe a small chip in one sentence. Your agent writes a spec, tests and the design, runs the
-tests on two simulators, maps the design to sky130 standard cells (a gate netlist) and runs the
-same tests on those gates. You read the spec and approve it.
+tests on two simulators, maps the design to sky130 standard cells (a gate netlist), runs the
+same tests on those gates and proves the gates match the design. You read the spec and approve it.
 
 **Status (0.1.0.dev0, early):** today a design goes from a one-line idea to a tested sky130 gate
-netlist. It cannot make a chip yet: layout (M2) and the Tiny Tapeout export (M3) are not built, so
+netlist that is checked against the design. It cannot make a chip yet: layout (M2) and the Tiny Tapeout export (M3) are not built, so
 there is nothing to submit. When they land, you will submit and pay on the Tiny Tapeout site
 yourself; Siliconsmith never does. [Full status](#status).
 
@@ -102,11 +102,11 @@ flowchart TB
     end
     subgraph check ["Step 2: the tools check"]
         direction LR
-        sim["run_tests<br/>lint, then Icarus<br/>and Verilator"] --> synth["synthesize<br/>sky130 gates,<br/>area, size"] --> gl["run_tests gl=true<br/>same tests<br/>on the gates"] --> status["status<br/>validation table;<br/>you approve the spec"]
+        sim["run_tests<br/>lint, then Icarus<br/>and Verilator"] --> synth["synthesize<br/>sky130 gates,<br/>area, size"] --> gl["run_tests gl=true<br/>same tests<br/>on the gates"] --> equiv["check_equivalence<br/>gates match<br/>the RTL"] --> status["status<br/>validation table;<br/>you approve the spec"]
     end
     subgraph later ["Not built yet"]
         direction LR
-        equiv["check_equivalence<br/>(M1-3, in progress)"] --> layout["layout, DRC, LVS,<br/>timing (M2)"] --> tt["Tiny Tapeout export;<br/>you submit (M3)"]
+        layout["layout, DRC, LVS,<br/>timing (M2)"] --> tt["Tiny Tapeout export;<br/>you submit (M3)"]
     end
     write --> check --> later
 ```
@@ -154,7 +154,7 @@ Version `0.1.0.dev0`: early, with no releases yet.
 | --- | --- | --- | --- |
 | Digital | M0: simulation | Projects, spec, tests, design, Verilog emit and lint, cocotb on Icarus and Verilator, waveforms, validation ledger, `explain`, owner approval, three recorded demos | **Done** |
 | Digital | M1: synthesis (M1-0 to M1-2) | sky130 files in the image and `tt.lock` (M1-0), `synthesize` (M1-1), gate-level simulation (M1-2) | **Done** |
-| Digital | M1: equivalence (M1-3) | [`check_equivalence`](https://github.com/RFingAdam/siliconsmith/issues/44): prove the gate netlist matches the RTL as Yosys reads it | **In progress** |
+| Digital | M1: equivalence (M1-3) | [`check_equivalence`](https://github.com/RFingAdam/siliconsmith/issues/44): prove the gate netlist matches the RTL as Yosys reads it | **Done** |
 | Digital | [M2: layout](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM2) | LibreLane layout on sky130 at Tiny Tapeout tile size: GDS, DRC, LVS, timing, reports, layout pictures | **Next** |
 | Digital | [M3: Tiny Tapeout ready](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM3) | Export a submission-ready repo, run Tiny Tapeout's checks, bring-up and shuttle guide, Claude Code plugin | Later |
 | Digital | [M4: examples](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM4) | UART, SPI, PWM and NCO/DDS, a tiny CPU, an agent benchmark, a weak-test (mutation) check | Later |
@@ -302,7 +302,7 @@ says what you want, run `siliconsmith approve <project folder>`.
 
 ## Tools
 
-The server offers 13 tools today.
+The server offers 14 tools today.
 
 | Tool | What it does |
 | --- | --- |
@@ -317,12 +317,9 @@ The server offers 13 tools today.
 | `run_tests` | Emits, lints, then runs the cocotb tests on Icarus or Verilator. A failure gives the test, file and line, the assertion, and expected vs actual. `waves=true` keeps a wave file. `gl=true` (Icarus) runs the same tests on the sky130 gates and, when one fails, names the first clock cycle where the pins differ from the RTL run. |
 | `inspect_waves` | Shows how chosen signals changed in a kept wave file, as a short table (RTL or gate-level). |
 | `synthesize` | Builds the design from sky130 standard cells with Yosys, following the LibreLane 3.0.14 recipe that Tiny Tapeout uses. Reports cells (flip-flops vs logic), area, top cell types and an estimated tile utilization. Catches loops, double drivers, undriven outputs, cells Tiny Tapeout forbids, and designs far too big for the tile. |
+| `check_equivalence` | Proves that the sky130 gates do what the RTL does, as Yosys reads it. A difference names the output bit and clock cycle; "not proven" says why and is never a pass. It refuses, by name and line, the common constructs that a simulator and synthesis read differently, so run gate-level simulation as well. |
 | `status` | Shows the validation table and writes it to `docs/verification.md`. It only reads the ledger; it never runs a simulation. |
 | `explain` | Answers in plain English from the skills and the glossary. Try `explain('chip-design-loop')`, `explain('latch')` or `explain('list')`. |
-
-Coming next: `check_equivalence` (M1-3, in progress). It will prove that the gate netlist does what
-the RTL does as Yosys reads it, and refuse the common constructs that a simulator and synthesis
-read differently. Gate-level simulation stays the check against simulation behaviour.
 
 **Command line.** Two commands come with the install:
 
@@ -346,6 +343,10 @@ Siliconsmith is built to tell you what has been checked and what has not.
 - **A green table means the agent's own tests pass.** It does not mean the tests are strong. The
   demos use a held-out reference test for exactly that reason, and a weak-test (mutation) check
   is planned for M4.
+- **Equivalence is about synthesis, not simulation.** `check_equivalence` proves the gates match the
+  RTL as Yosys reads it. A few constructs a simulator reads differently are refused by name; the
+  rest (for example an out-of-range index) are left to gate-level simulation, which is why the
+  loop runs both.
 - **Passing simulation is not working silicon.** Utilization is an estimate until layout (M2),
   and nothing checks timing before then.
 - **Approval is an honest-use convention, not a security boundary.** It stops an honest agent from
