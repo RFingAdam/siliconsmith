@@ -490,6 +490,15 @@ RTL_SEEDS = [
     ("lpdivx", "verilog", "not_proven", "guard_sim_synth_differ"),
     ("deadasn", "verilog", "not_proven", "guard_sim_synth_differ"),
     ("deadfnx", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("fillvecx", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("caselpx", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("posarrx", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("idxout", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("idxxorx", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("idxshx", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("nestout", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("selplusx", "verilog", "not_proven", "guard_sim_synth_differ"),
+    ("sigsumx", "verilog", "not_proven", "guard_sim_synth_differ"),
 ]
 
 
@@ -802,6 +811,10 @@ async def test_no_combinational_read_before_write_in_the_counter(
 # Round 27 (both refused at 6da0a89 as a width the check could not work out): enumcast
 # (dec(mode_t'(ui_in[1:0])), a cast to a 2-bit enum) and clogrange (rotl(ui_in, i + 1) with
 # `input [$clog2(N)-1:0] n`).
+# #69 legal forms that used to be refused: a bit-fill loop, a full case over localparam labels,
+# a positional port to an array element, a dead call inside an always, locneg/locpow, a $bits
+# bound and a step of 2, an XOR or shift index, a nested in-range helper, k[0 +: 2], and
+# 5'(a + b) with only signal arguments.
 EQUIVALENT = [
     "swpick",
     "n52",
@@ -857,6 +870,18 @@ EQUIVALENT = [
     "forbit",
     "lpdiv",
     "cloggen",
+    "fillvec",
+    "caselp",
+    "posarr",
+    "deadalw",
+    "locneg",
+    "locpow",
+    "idxok",
+    "idxxor",
+    "idxsh",
+    "nestok",
+    "selplus",
+    "sigsum",
 ]
 EQUIVALENT_CASES = [
     (d, fe) for d in EQUIVALENT for fe in FRONTENDS if (DESIGNS / d / SOURCE_FILE[fe]).exists()
@@ -999,6 +1024,15 @@ REFUSAL_ADVICE = {
     # Called, so both tools list M; they disagree on 1<<32 (Icarus 2**32, Verilator 0).
     "deadfnx": "(deadfnx.v, line 11) gives the parameter `M` the value 4294967296 in a simulator "
     "(Icarus) but 0 in Verilator's elaboration",
+    "fillvecx": "reads a signal before it writes it",
+    "caselpx": "reads a signal before it writes it",
+    "posarrx": "cannot place a block that Yosys keeps",
+    "idxout": "Compute it in a localparam first",
+    "idxxorx": "Compute it in a localparam first",
+    "idxshx": "Compute it in a localparam first",
+    "nestout": "Compute it in a localparam first",
+    "selplusx": "Compute it in a localparam first",
+    "sigsumx": "narrower than the cast",
 }
 
 

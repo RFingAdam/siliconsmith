@@ -1357,6 +1357,13 @@ def g_of(index: dict[str, Any]) -> dict[str, Any]:
         # g(v, k) inside f, g's select proven: with f's own argument k, and with a constant
         (f8(g_of(rd("(K3)", "k")), extra=(K3,)), None),
         (f8(g_of(num(3))), None),
+        # #69: XOR of a 3-bit argument with 0, and i << 1 for i in 0..3, stay inside 8 bits
+        (f8(v_at(ar("XOR", rd("(K3)", "k"), num(0, "3'h"))), extra=(K3,)), None),
+        (
+            f8(*for_loop("(I)", num(0), lt(rd("(I)", "i"), num(4)),
+                         [v_at(ar("SHIFTL", rd("(I)", "i"), num(1)))])),
+            None,
+        ),
     ],
 )  # fmt: skip
 def test_a_select_or_divide_proven_in_range_lets_a_constant_call_through(
@@ -1400,6 +1407,11 @@ def test_a_select_or_divide_proven_in_range_lets_a_constant_call_through(
         # g(v, i) after a loop: i outside its loop's body has no proven range
         f8(*for_loop("(I)", num(0), lt(rd("(I)", "i"), num(8)), [v_at(rd("(I)", "i"))]),
            g_of(rd("(I)", "i"))),
+        # #69 neighbours: 3-bit k ^ 8 is 8..15; i << 1 for i in 0..7 covers 14; signed shift closed
+        f8(v_at(ar("XOR", rd("(K3)", "k"), num(8, "4'h"))), extra=(K3,)),
+        f8(*for_loop("(I)", num(0), lt(rd("(I)", "i"), num(8)),
+                     [v_at(ar("SHIFTL", rd("(I)", "i"), num(1)))])),
+        f8(v_at(ar("SHIFTRS", rd("(K3)", "k"), num(1))), extra=(K3,)),
     ],
 )  # fmt: skip
 def test_a_select_that_can_leave_the_range_still_refuses_a_constant_call(
@@ -2728,6 +2740,20 @@ def test_a_loop_variable_or_a_function_variable_counts_as_a_number() -> None:
         narrow(fn("(NH)", "h", basic(7), x, call_of(nref("(NX)", "x"))), un("ASSIGNW", call_h))
         is None
     )  # no operator
+
+
+def test_function_inputs_count_as_constants_only_when_some_call_is_const() -> None:
+    """#69: `sum5 = 5'(a + b)` with only signal calls is not a narrow_argument; a const call
+    that can carry still is."""
+    a = arg("(NSA5)", "a", basic(3))
+    b = arg("(NSB5)", "b", basic(3))
+    body = cast_of(ar("ADD", nref("(NSA5)", "a"), nref("(NSB5)", "b")), num(5))
+    sum5 = fn("(NS5)", "sum5", basic(4), a, b, body)
+    sig = un("ASSIGNW", call_of(s4(), s4(), to="(NS5)", name="sum5"))
+    assert narrow(sum5, sig) is None
+    const = un("ASSIGNW", call_of(last(), num(1, "4'h"), to="(NS5)", name="sum5"))
+    got = narrow(sum5, sig, const)
+    assert got is not None and "narrower than the cast (5 bits)" in got.sentence
 
 
 def test_an_input_or_a_width_the_check_cannot_work_out_fails_closed() -> None:
