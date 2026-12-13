@@ -47,6 +47,23 @@ def test_a_typical_list_line_parses() -> None:
     assert item["command"] == LINE
 
 
+def test_yosys_list_lines_with_inv_and_src_ranges_parse() -> None:
+    line = (
+        "mutate -mode inv -module counter -cell $and$counter.v:12$1 "
+        "-port Y -portbit 0 -wire count -wirebit 3 "
+        "-src /work/build/.ss/abc/out/counter.v:12.1-12.20"
+    )
+    item = parse_mutate_line(line)
+    assert item["mode"] == "inv"
+    assert item["wire"] == "count" and item["wirebit"] == 3
+    assert item["src"].endswith("counter.v:12.1-12.20")
+    const1 = (
+        "mutate -mode const1 -module counter -cell $dff$counter.v:8$2 "
+        "-port D -portbit 0 -src counter.v:8.4"
+    )
+    assert parse_mutate_line(const1)["mode"] == "const1"
+
+
 @pytest.mark.parametrize(
     "bad",
     [

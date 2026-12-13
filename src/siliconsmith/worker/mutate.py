@@ -143,14 +143,14 @@ def _write_script(path: Path, body: str) -> None:
 
 
 def _list_script(name: str, count: int, seed: int, list_path: Path) -> str:
-    # Selection is the core module, not the Tiny Tapeout wrapper: faults in the pin wrapping
-    # would not say anything about the tests.
+    # `{name}/*` is every object in the core. A bare `{name}` selects only the module object,
+    # so mutate -list would write an empty file. The wrapper is left out of the sample.
     return (
         f"read_verilog -sv out/project.v out/{name}.v\n"
         f"hierarchy -check -top tt_um_{name}\n"
         "proc\n"
         "opt\n"
-        f"mutate -list {count} -seed {seed} -o {list_path.name} {name}\n"
+        f"mutate -list {count} -seed {seed} -o {list_path.name} {name}/*\n"
     )
 
 
@@ -236,7 +236,13 @@ def _list_mutations(
     if proc.returncode != 0:
         return [], _log_tail(log) or [clip(proc.stderr.strip() or "yosys failed", LOG_LINE_MAX)]
     text = _read(list_path, LIST_MAX_BYTES)
-    return parse_list(text)[:MAX_MUTANTS], []
+    found = parse_list(text)[:MAX_MUTANTS]
+    if found:
+        return found, []
+    raw = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    extra = [clip(f"unparsed: {ln}", LOG_LINE_MAX) for ln in raw[:4]]
+    why = extra or ["the list file was empty"]
+    return [], _log_tail(log) + why
 
 
 def _apply(

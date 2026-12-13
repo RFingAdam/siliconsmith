@@ -173,3 +173,26 @@ def test_a_mutate_command_with_a_semicolon_is_not_applied(
     )
     assert mutated is None
     assert log and "refusing" in log[0]
+
+
+def test_list_script_selects_objects_in_the_core() -> None:
+    script = mutate._list_script("counter", 8, 1, Path("mutations.txt"))
+    assert "mutate -list 8 -seed 1 -o mutations.txt counter/*" in script
+    assert not script.rstrip().endswith(" counter")
+
+
+def test_empty_or_unparsed_list_file_is_logged(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    (run_dir / "mutations.txt").write_text("not a mutate command\n")
+
+    class Fake:
+        returncode = 0
+        stderr = ""
+
+    monkeypatch.setattr(mutate, "_yosys", lambda *a: Fake())
+    found, log = mutate._list_mutations("chip", run_dir, 8, 1, 5.0)
+    assert found == []
+    assert any("unparsed:" in ln for ln in log)

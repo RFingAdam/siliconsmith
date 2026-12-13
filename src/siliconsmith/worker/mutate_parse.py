@@ -48,8 +48,8 @@ _APPLY_FLAGS = frozenset(
 _INT_FLAGS = frozenset({"-portbit", "-wirebit", "-ctrlbit"})
 _MODE = re.compile(r"^[A-Za-z][A-Za-z0-9]*$")
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*$")
-# A Yosys `src` attribute: file:line or file:line.col
-_SRC = re.compile(r"^[A-Za-z0-9_./+\-]+\.[A-Za-z0-9]+(?::\d+(?:\.\d+)?)?$")
+# A Yosys `src` attribute: file:line, file:line.col, or a range file:line.col-line.col
+_SRC = re.compile(r"^[A-Za-z0-9_./+\-]+\.[A-Za-z0-9]+:\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?$")
 # Characters that would make the line more than one Yosys command, or a shell fragment.
 _FORBIDDEN = set(";\n\r`")
 
