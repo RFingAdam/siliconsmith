@@ -109,6 +109,14 @@ jobs:
           test -f src/project.v
           test -f src/counter.v
           test -d test
+          # tt-support-tools harden() opens Repo(workspace) and reads remotes[0]
+          # and HEAD (see project.py get_git_remote / get_git_commit_hash).
+          git init
+          git config user.email "ci@siliconsmith"
+          git config user.name "siliconsmith-ci"
+          git add -A
+          git commit --no-gpg-sign -m "tt-compat export"
+          git remote add origin "https://github.com/${{ github.repository }}.git"
       - name: Build GDS
         uses: TinyTapeout/tt-gds-action@395eedb3eeec3c2f4961c3b04ff2cf87f5525636 # ttsky26e
         with:

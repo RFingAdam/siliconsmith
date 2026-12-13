@@ -42,6 +42,15 @@ def test_tt_compat_workflow_is_pinned_to_tt_lock() -> None:
         assert job["runs-on"] == "ubuntu-24.04"
 
 
+def test_tt_compat_gds_job_makes_a_git_repo() -> None:
+    """tt-support-tools harden() requires Repo(workspace) with a commit and a remote."""
+    gds = yaml.safe_load(WORKFLOW.read_text())["jobs"]["gds"]
+    runs = "\n".join(str(step.get("run", "")) for step in gds["steps"])
+    assert "git init" in runs
+    assert "git commit" in runs
+    assert "git remote add origin" in runs
+
+
 def test_tt_compat_does_not_auto_submit() -> None:
     text = WORKFLOW.read_text().lower()
     assert "tinytapeout.com/runs" not in text
