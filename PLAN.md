@@ -243,6 +243,7 @@ Skills in M0:
 - `tt-rules`: TT pin interface, `clock_hz`, tile sizes, "assign all outputs", 66 MHz IO limit ([TT clock spec](https://tinytapeout.com/specs/clock/)).
 - `amaranth-style`, `myhdl-style`: beginner patterns (counter, FSM, shift register) and common mistakes (for example: in Amaranth, drive the `sync` domain from `clk` and `rst_n`; in MyHDL, use `modbv` for counters that wrap).
 - `cocotb2-tests`: cocotb 2.x test idioms (`Clock(dut.clk, 20, unit="ns")`, `ClockCycles`, `int(dut.uo_out.value)`, `Covers:` docstrings) and a list of cocotb 1.x idioms that no longer work (`BinaryValue`, `.integer`, `cocotb.fork`, `units=`).
+- `tt-bringup` (M3-5): pin-level tests wait with `ClockCycles` (not `Timer`) so they also run on the Tiny Tapeout demo board; `export_tt` writes a microcotb script marked unverified until run on hardware; shuttle picking, submitting and paying stay the owner's.
 
 Later skills:
 
@@ -298,9 +299,9 @@ These file patterns match the write allow-list (section 5.3), so every design or
 9. Equivalence (M1): the netlist is proven to do the same thing as the RTL, for every power-up state of the flip-flops and every output value the RTL defines (it does not look for bugs in the RTL itself).
 10. Layout signoff (M2).
 11. TT precheck and TT's own CI (M3).
-12. Silicon bring-up on the TT demo board (shown as `not_available` with its milestone).
+12. Silicon bring-up on the TT demo board (owner step: always `not_run`; `export_tt` writes microcotb tests marked unverified until run on hardware; no tool records a pass).
 
-The three M1 tools have landed (Synthesis, Gate-level simulation, Equivalence); the rows after them show `not_available` with their milestone. The Equivalence row passes only for an `equivalent` verdict on the current synthesis inputs; `not equivalent`, `not proven` and `error` are all `fail`, never `pass`.
+The three M1 tools have landed (Synthesis, Gate-level simulation, Equivalence). Layout and Tiny Tapeout precheck still show `not_available` with their milestone. Silicon bring-up is the owner's step (`not_run`), not a later-milestone placeholder. The Equivalence row passes only for an `equivalent` verdict on the current synthesis inputs; `not equivalent`, `not proven` and `error` are all `fail`, never `pass`.
 
 A run with a test filter, or with zero tests, never sets a simulation or coverage step.
 
@@ -418,7 +419,7 @@ Repo license: **AGPL-3.0-or-later** (decided 2026-11-13; versions up to commit `
 The verified tool table lives in `THIRD_PARTY_LICENSES.md` (checked 2026-11-11 against official license files). Summary of the rules:
 
 1. GPL tools (Icarus, KLayout, Xschem, netgen, openEMS, Elmer, OpenSTA inside OpenROAD, and any other GPL tool we add) are only ever called as **separate processes** (subprocess/docker). Never import, link, or copy their source. This keeps the sandbox model and keeps Siliconsmith's AGPL-3.0-or-later code (and the Apache-2.0 output exception) cleanly separate from GPL tools.
-2. LGPL (MyHDL, Verilator) is fine as an unmodified dependency or external binary. Keep MyHDL an *optional extra* (`pip install -e .[myhdl]` from a checkout).
+2. LGPL (MyHDL, Verilator, microcotb in exported Tiny Tapeout repos only) is fine as an unmodified dependency or external binary. Keep MyHDL an *optional extra* (`pip install -e .[myhdl]` from a checkout). Our package does not import microcotb.
 3. The repo contains no tool source or binaries. The Docker image is a separate distribution, and it contains GPL and LGPL binaries, so **each published image carries its corresponding-source information**: `/usr/share/doc/siliconsmith-toolchain/SOURCES.txt` (the source package and version of every Ubuntu package, which identifies the exact source in the Ubuntu archive; the upstream URL at the exact tag or version for Verilator and every pip package), `THIRD_PARTY_LICENSES.md`, and a written offer to provide the complete corresponding source. The written offer covers the GPL-2.0 components. For the GPL-3.0 components (for example gcc, make, ccache, binutils), `SOURCES.txt` is the "clear directions" that GPLv3 section 6(d) requires for a download, and we remain responsible for that source staying available. We distribute Verilator under its Artistic-2.0 option. A hosted source bundle per image is planned (M5-3) as the backstop. Images we only reference by digest and never re-publish, such as LibreLane's, are distributed by their own projects.
 4. Example designs, templates, skills and generated TT repos are Apache-2.0 with SPDX headers (`// SPDX-License-Identifier: Apache-2.0`), matching the TT template. `REUSE.toml` and `tests/test_license_headers.py` enforce the split by path.
 5. **DCO for outside contributors:** they add `Signed-off-by` to their own commits (Developer Certificate of Origin 1.1). AI agents never add `Signed-off-by` lines (not even the owner's), `Co-authored-by` lines, "Generated with" lines, or any other bot credit. The CI trailer scan fails on `Co-authored-by`, "Generated with" and AI-tool trailers in any commit or the PR body. It fails on `Signed-off-by` only in PRs from a branch of this repository (the owner's and agents' PRs). In PRs from a fork, outside contributors' own `Signed-off-by` lines pass.

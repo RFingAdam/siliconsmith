@@ -135,7 +135,7 @@ def test_everything_passes_after_full_runs(tmp_path: Path) -> None:
         "equivalence": "not_run",
         "layout": "not_available",
         "tt_precheck": "not_available",
-        "bring_up": "not_available",
+        "bring_up": "not_run",
     }
     by_key = {s.key: s for s in report.steps}
     assert by_key["sim_icarus"].evidence == "run_tests icarus: 2/2 passed"
@@ -146,7 +146,8 @@ def test_everything_passes_after_full_runs(tmp_path: Path) -> None:
     assert by_key["equivalence"].evidence.startswith("Call check_equivalence")
     assert by_key["layout"].evidence == "Comes with milestone M2"
     assert by_key["tt_precheck"].evidence == "Comes with milestone M3"
-    assert by_key["bring_up"].evidence == "Comes with milestone M3"
+    assert "Owner step" in by_key["bring_up"].evidence
+    assert "unverified" in by_key["bring_up"].evidence.lower()
     assert by_key["sim_icarus"].date == "2026-11-12 14:03 UTC"
 
 
@@ -158,7 +159,8 @@ def test_new_project_is_not_run_everywhere(tmp_path: Path) -> None:
         assert got[key] == "not_run"
     assert got["synthesis"] == "not_run" and got["gate_sim"] == "not_run"
     assert got["equivalence"] == "not_run"
-    assert [got[k] for k in STEP_KEYS[9:]] == ["not_available"] * 3
+    assert got["layout"] == "not_available" and got["tt_precheck"] == "not_available"
+    assert got["bring_up"] == "not_run"
 
 
 def test_invalid_and_missing_spec(tmp_path: Path) -> None:
@@ -723,6 +725,9 @@ def test_document_content(tmp_path: Path) -> None:
     assert "| Step | What it proves | Status | Evidence | Date |" in doc
     assert "siliconsmith approve" in doc and "honest-use convention" in doc
     assert "siliconsmith status" in doc
+    assert "Silicon bring-up is also the owner's step" in doc
+    assert "unverified until run on hardware" in doc
+    assert "docs/shuttle-guide.md" in doc
     # Same input, same file.
     refresh_status(project, IMAGE)
     assert (project.dir / "docs" / "verification.md").read_text() == doc
@@ -762,6 +767,24 @@ def test_cli_status_with_a_corrupt_ledger_exits_zero(
 def test_result_helper_is_a_plain_tool_result(tmp_path: Path) -> None:
     project = make_project(tmp_path)
     assert isinstance(build_result(compute_status(project, IMAGE)), ToolResult)
+
+
+def test_bring_up_is_the_owners_step(tmp_path: Path) -> None:
+    """No ledger record and no MCP tool can mark silicon bring-up as pass."""
+    from siliconsmith.tools import TOOL_MODULES
+
+    project = make_project(tmp_path)
+    all_pass(project)
+    add_synth(project)
+    add_gl(project)
+    add_equiv(project)
+    got = {s.key: s for s in compute_status(project, IMAGE).steps}
+    assert got["bring_up"].state == "not_run"
+    assert "Owner step" in got["bring_up"].evidence
+    assert "unverified" in got["bring_up"].evidence.lower()
+    assert "bring_up" not in TOOL_MODULES
+    assert "export_tt" not in TOOL_MODULES
+    assert "record_bringup" not in TOOL_MODULES
 
 
 # -- gate-level simulation ----------------------------------------------------------------

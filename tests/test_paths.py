@@ -59,7 +59,9 @@ def test_paths_name_python_keyword(name: str) -> None:
         validate_project_name(name)
 
 
-@pytest.mark.parametrize("name", ["random", "os", "tb", "project", "amaranth", "cocotb"])
+@pytest.mark.parametrize(
+    "name", ["random", "os", "tb", "project", "amaranth", "cocotb", "microcotb"]
+)
 def test_paths_name_module_clash(name: str) -> None:
     with pytest.raises(ToolError, match="clashes"):
         validate_project_name(name)

@@ -118,14 +118,17 @@ Siliconsmith's own tools cannot write this file; `status` rebuilds it from the r
 
 The spec approval is yours. When you have read `spec.yaml` and agree, run `siliconsmith approve <project folder>` in a terminal. It asks you to confirm. This is a convention based on honest use, not a lock: an agent that has its own shell could run the command, and the skills tell it not to. The approval records the spec's hash, so it applies to that version of the spec.
 
-## How a Tiny Tapeout submission works (later)
+## How a Tiny Tapeout submission works
 
-When the later milestones land, Siliconsmith will produce a repository that is ready for Tiny Tapeout. You then submit it, by hand, on the Tiny Tapeout website, pick a **shuttle**, and pay. Siliconsmith never orders or pays for anything. Prices, closing dates and slots change, so check [tinytapeout.com](https://tinytapeout.com/) when you decide. A digital **tile** is small (about a thousand gates), so start with something modest, such as a counter, a state machine or a shift register.
+When `export_tt` lands, Siliconsmith writes a repository that is ready for Tiny Tapeout, including a `bringup/` folder of microcotb tests for the **demo board**. You submit the repo, pick a **shuttle**, and pay, all by hand, on Tiny Tapeout's website. Siliconsmith never orders or pays. Prices, closing dates and slots change, so check [tinytapeout.com](https://tinytapeout.com/) and the [calculator](https://app.tinytapeout.com/calculator) when you decide. The [shuttle guide](shuttle-guide.md) walks through picking a run. A digital **tile** is small (about a thousand gates), so start with something modest, such as a counter, a state machine or a shift register.
+
+The bring-up tests are **unverified until you run them on the real chip**. Silicon bring-up stays your step; no Siliconsmith tool records a pass for it.
 
 Two honest limits: a working 2.4 GHz radio, such as a Bluetooth transceiver, is not realistic on any Tiny Tapeout tile, digital or analog (the sky130 RF models are limited, the pads and package are not made for GHz signals, and the area is tiny); small analog blocks such as an oscillator, VCO or LNA are the realistic targets of the later analog track. SAW and BAW filters have no open fabrication path in this project.
 
 ## Where to look next
 
 - [Glossary](glossary.md): every term used here, with RF comparisons.
-- The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style` and `cocotb2-tests`, in `src/siliconsmith/skills/`.
+- The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests` and `tt-bringup`, in `src/siliconsmith/skills/`.
+- [Shuttle guide](shuttle-guide.md): how you pick a Tiny Tapeout run and pay by hand.
 - [README](../README.md): install and agent setup.

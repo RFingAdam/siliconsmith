@@ -166,6 +166,14 @@ A shared manufacturing run where many small designs are put on one chip to share
 
 A low-cost program that puts small designs from many people on a shared chip in a shuttle run. Each design gets a fixed set of pins and a tile or more of area. Siliconsmith prepares a project for it but never submits or pays.
 
+## Demo board
+
+The Tiny Tapeout microcontroller board that talks to the chip on the breakout board. Together they are the **devkit**. After the chip comes back, the owner runs the generated microcotb tests on this board. Siliconsmith never records that run as a pass.
+
+## microcotb
+
+A small cocotb-style test library that runs on the demo board (and on MicroPython). Exported repos import it unmodified (LGPL-2.1). Siliconsmith's own package does not import it. Requirement tests must wait with ClockCycles, not Timer, so they still work at the board's slower clocks.
+
 ## MCP server
 
 The small program that your AI agent starts and talks to. MCP (Model Context Protocol) is the standard way an agent calls tools. Siliconsmith is an MCP server: its tools create projects, write files and run the checks.

@@ -90,7 +90,7 @@ DIGITAL_STEPS: tuple[Step, ...] = (
     ),
     Step("layout", "Layout signoff", "The layout fits the tile and passes the rules", "M2"),
     Step("tt_precheck", "Tiny Tapeout checks", "Tiny Tapeout's own checks accept it", "M3"),
-    Step("bring_up", "Silicon bring-up", "The made chip works on the demo board", "M3"),
+    Step("bring_up", "Silicon bring-up", "The made chip works on the demo board"),
 )
 
 
@@ -432,6 +432,17 @@ def _equivalence(f: _Facts) -> tuple[State, str, str | None]:
 
 Evaluator = Callable[[_Facts], tuple[State, str, str | None]]
 
+
+def _bring_up(_f: _Facts) -> tuple[State, str, str | None]:
+    # Owner step: generated microcotb tests stay unverified until run on hardware.
+    # No MCP tool and no ledger record can mark this pass (do not fake silicon results).
+    return (
+        "not_run",
+        "Owner step: run microcotb tests on the demo board; unverified until hardware",
+        None,
+    )
+
+
 EVALUATORS: dict[str, Evaluator] = {
     "spec_valid": _spec_valid,
     "spec_approved": _spec_approved,
@@ -442,6 +453,7 @@ EVALUATORS: dict[str, Evaluator] = {
     "synthesis": _synthesis,
     "gate_sim": _gate_sim,
     "equivalence": _equivalence,
+    "bring_up": _bring_up,
 }
 
 
@@ -511,6 +523,11 @@ def render_document(report: StatusReport) -> str:
         "spec.yaml and runs `siliconsmith approve <project folder>` in a terminal. This is an "
         "honest-use convention, not a security boundary: an agent with its own shell could still "
         "run it.",
+        "",
+        "Silicon bring-up is also the owner's step. `export_tt` writes microcotb tests for the "
+        "Tiny Tapeout demo board, marked unverified until run on hardware. No Siliconsmith tool "
+        "records a pass for that row. Submitting to a shuttle, and paying, is always done by "
+        "hand; see docs/shuttle-guide.md.",
         "",
         "The tests, and the `Covers:` tags that link them to requirements, are written by the AI "
         "agent, so a green table shows the agent's own tests pass, not that they are good ones. "

@@ -22,6 +22,7 @@ REQUIRED_SKILLS = (
     "amaranth-style",
     "myhdl-style",
     "cocotb2-tests",
+    "tt-bringup",
 )
 REQUIRED_FILES = (
     *(f"siliconsmith/skills/{name}/SKILL.md" for name in REQUIRED_SKILLS),

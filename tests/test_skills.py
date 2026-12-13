@@ -18,7 +18,14 @@ from siliconsmith.result import MAX_LINE_CHARS, summary_within_limits
 from siliconsmith.server import build_server
 from siliconsmith.tools.explain import explain_topic
 
-SKILL_NAMES = ("amaranth-style", "chip-design-loop", "cocotb2-tests", "myhdl-style", "tt-rules")
+SKILL_NAMES = (
+    "amaranth-style",
+    "chip-design-loop",
+    "cocotb2-tests",
+    "myhdl-style",
+    "tt-bringup",
+    "tt-rules",
+)
 GLOSSARY_TERMS = (
     "RTL",
     "HDL",
@@ -52,6 +59,8 @@ GLOSSARY_TERMS = (
     "Tile",
     "Shuttle",
     "Tiny Tapeout",
+    "Demo board",
+    "microcotb",
     "Waveform",
     "Spec",
     "Requirement coverage",
@@ -68,7 +77,7 @@ pytestmark = pytest.mark.anyio
 # -- the packaged files ---------------------------------------------------------------------------
 
 
-def test_skills_are_the_five_expected() -> None:
+def test_skills_are_the_packaged_set() -> None:
     assert tuple(sorted(d.name for d in load().skills)) == SKILL_NAMES
 
 
@@ -105,7 +114,7 @@ def test_docs_glossary_is_the_packaged_glossary() -> None:
 def test_banned_cocotb_names_only_appear_in_the_cocotb_skill_or_docs() -> None:
     # The guard script skips Markdown on purpose; this keeps the old names out of the design
     # skills' code examples (the cocotb skill names them on purpose, in a table).
-    for name in ("amaranth-style", "myhdl-style", "chip-design-loop", "tt-rules"):
+    for name in ("amaranth-style", "myhdl-style", "chip-design-loop", "tt-rules", "tt-bringup"):
         text = (REPO_ROOT / f"src/siliconsmith/skills/{name}/SKILL.md").read_text(encoding="utf-8")
         assert not re.search(r"BinaryValue|cocotb\.fork|units=", text), name
 

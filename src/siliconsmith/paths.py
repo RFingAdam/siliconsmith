@@ -65,7 +65,17 @@ VERILOG_KEYWORDS = frozenset(_VERILOG_KEYWORD_TEXT.split())
 # Names that would clash with something else in a project: the testbench top, the wrapper file,
 # or a module that `hdl/<name>.py` would shadow because /work/hdl is on sys.path.
 RESERVED_NAMES = frozenset(
-    {"tb", "project", "test", "amaranth", "myhdl", "cocotb", "cocotb_tools", "siliconsmith"}
+    {
+        "tb",
+        "project",
+        "test",
+        "amaranth",
+        "myhdl",
+        "cocotb",
+        "cocotb_tools",
+        "microcotb",
+        "siliconsmith",
+    }
 )
 
 Category = Literal["rtl", "spec", "test", "doc"]

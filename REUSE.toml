@@ -42,6 +42,7 @@ path = [
   "docs/glossary.md",
   "examples/**",
   "src/siliconsmith/templates/stubs/**",
+  "src/siliconsmith/templates/bringup/**",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Adam Engelbrecht"

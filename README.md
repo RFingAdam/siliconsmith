@@ -37,7 +37,7 @@ Every chip tool runs inside one pinned Docker image, so you install only Python 
 
 New to digital design? Start with the [beginner guide](docs/beginner-guide.md). It is written for
 engineers who know RF and analog hardware and are new to digital design. Unfamiliar word (RTL,
-lint, netlist, DRC, LVS)? The [glossary](docs/glossary.md) explains 42 terms in plain English.
+lint, netlist, DRC, LVS)? The [glossary](docs/glossary.md) explains 44 terms in plain English.
 
 ## See it work
 
@@ -118,8 +118,8 @@ for one) and goes back to step 1. The parts:
   nothing listens on the network. Every tool answers with a short plain-English summary,
   structured details (lint findings with file and line, expected and actual values) and hints
   for the next step. A bad argument comes back as a tool error that says what to do.
-- **Skills**: five playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
-  `cocotb2-tests`) and a 42-term plain-English glossary. The agent reads them through the
+- **Skills**: six playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
+  `cocotb2-tests`, `tt-bringup`) and a 44-term plain-English glossary. The agent reads them through the
   `explain` tool, so the guidance travels with the server.
 - **A pinned toolchain image** with Icarus Verilog, Verilator, Yosys, cocotb, Amaranth, MyHDL and
   the sky130 cell library files. Same versions on every machine and in CI. See
@@ -194,7 +194,7 @@ virtual environment, and either activate it before you start the agent or put th
 ### 2. Pull the toolchain image
 
 ```sh
-docker pull ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2404f27c9c16
+docker pull ghcr.io/rfingadam/siliconsmith-toolchain:ctx-4af30f006084
 ```
 
 It is about 258 MB to download. The server never pulls the image by itself. If the image is
@@ -370,7 +370,7 @@ Siliconsmith is built to tell you what has been checked and what has not.
 Every simulator and chip tool runs inside one Docker image. It has no network access when
 Siliconsmith runs it.
 
-    ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2404f27c9c16
+    ghcr.io/rfingadam/siliconsmith-toolchain:ctx-4af30f006084
 
 Size (linux/amd64 only): about 816 MB unpacked, and about 258 MB to download. An arm64 image is
 planned (M5-3).
@@ -399,14 +399,15 @@ different image, set `SILICONSMITH_IMAGE` for the server, and pass the same name
 `siliconsmith status --image`, because the image is part of what makes a result stale.
 
 To build it yourself instead:
-`docker build -t ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2404f27c9c16 docker/`
+`docker build -t ghcr.io/rfingadam/siliconsmith-toolchain:ctx-4af30f006084 docker/`
 
 ## Documentation
 
 | Document | What it is for |
 | --- | --- |
 | [docs/beginner-guide.md](docs/beginner-guide.md) | Start here if you are new to digital design: the loop, what each check proves, approving a spec. |
-| [docs/glossary.md](docs/glossary.md) | 42 terms (RTL, latch, netlist, utilization, DRC, ...) in plain English, with RF comparisons. |
+| [docs/glossary.md](docs/glossary.md) | 44 terms (RTL, latch, netlist, utilization, DRC, demo board, ...) in plain English, with RF comparisons. |
+| [docs/shuttle-guide.md](docs/shuttle-guide.md) | How you pick a Tiny Tapeout shuttle, pay by hand, and run bring-up tests on the demo board. |
 | [docs/demos/README.md](docs/demos/README.md) | The recorded agent sessions, how they are isolated and verified, and every attempt. |
 | [docs/README.md](docs/README.md) | Index of all the documentation, with a suggested reading order. |
 | [PLAN.md](PLAN.md) | Architecture, threat model, validation sequence, and every milestone with its acceptance criteria. |
