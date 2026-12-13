@@ -542,9 +542,9 @@ Research and stretch. Design and simulation only. There is no open SAW/BAW fab i
 ## [S0-2] Mason / BVD models (our AGPL-3.0-or-later code)
 **Labels:** `track:acoustic` `milestone:S0`
 **Acceptance criteria**
-- [ ] A BVD resonator model (and Mason, if both are implemented) is written in this repo under AGPL-3.0-or-later, as Python and/or an ngspice subcircuit, with SPDX headers.
-- [ ] A sim returns input impedance and/or S-parameters over a stated frequency range for a documented parameter set (fs, fp or C0, C1, L1, R1).
-- [ ] Unit tests check the equivalent-circuit math against a closed-form point or two. No third-party unlicensed code.
+- [x] A BVD resonator model (and Mason, if both are implemented) is written in this repo under AGPL-3.0-or-later, as Python and/or an ngspice subcircuit, with SPDX headers. *Proof:* `src/siliconsmith/acoustic/` (`bvd.py`, `mason.py`, `spice.py`); `tests/test_license_headers.py`.
+- [x] A sim returns input impedance and/or S-parameters over a stated frequency range for a documented parameter set (fs, fp or C0, C1, L1, R1). *Proof:* `example_bvd` / `sweep` in `tests/test_acoustic_network.py` (0.90–1.20 GHz, 1 GHz fs / 1.05 GHz fp / 1.5 pF C0).
+- [x] Unit tests check the equivalent-circuit math against a closed-form point or two. No third-party unlicensed code. *Proof:* `tests/test_acoustic_bvd.py`, `tests/test_acoustic_mason.py`.
 
 ---
 
