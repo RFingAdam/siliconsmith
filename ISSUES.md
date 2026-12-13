@@ -359,7 +359,11 @@ Acceptance criteria are finalized in the milestone's plan-mode pass.
 - `siliconsmith install-skills --client claude|codex|cursor [--user]` copies the skills into the client's skills folder.
 - MCP prompts and resources expose the same skill text.
 - One source of skill text (package data); no copies that can drift.
-Acceptance criteria are finalized in the milestone's plan-mode pass.
+**Acceptance criteria**
+- [x] `.claude-plugin/plugin.json` is a current Claude Code plugin manifest (`name`, `skills` as a `./` path inside the plugin root, inline `mcpServers`) and `.claude-plugin/marketplace.json` lists this repository as source `.`. The skills path is `./src/siliconsmith/skills/` (the package data). *Proof:* `tests/test_plugin.py`.
+- [x] `siliconsmith install-skills --client claude|codex|cursor [--user]` copies each packaged `SKILL.md` into the client's project folder (`.claude/skills`, `.cursor/skills`, `.agents/skills`) or user folder (`~/.claude/skills`, `~/.cursor/skills`, `~/.codex/skills` / `$CODEX_HOME/skills`). The written files are byte-identical to the package. *Proof:* `tests/test_install_skills.py`.
+- [x] MCP prompts and resources expose the same packaged skill text (one prompt and one `siliconsmith://skill/<name>` resource per skill, plus the glossary), including over stdio. *Proof:* `tests/test_mcp_skills.py`.
+- [x] Git tracks no second `SKILL.md` copy. A generated standalone plugin copies from package data at write time. *Proof:* `test_no_committed_skill_copies` and `test_generated_plugin_skills_match_package`.
 
 ---
 
