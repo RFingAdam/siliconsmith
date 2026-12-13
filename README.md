@@ -118,9 +118,9 @@ for one) and goes back to step 1. The parts:
   nothing listens on the network. Every tool answers with a short plain-English summary,
   structured details (lint findings with file and line, expected and actual values) and hints
   for the next step. A bad argument comes back as a tool error that says what to do.
-- **Skills**: five playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
-  `cocotb2-tests`) and a 42-term plain-English glossary. The agent reads them through the
-  `explain` tool, so the guidance travels with the server.
+- **Skills**: seven playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
+  `cocotb2-tests`, `debug-timing`, `debug-drc`) and a 42-term plain-English glossary. The agent
+  reads them through the `explain` tool, so the guidance travels with the server.
 - **A pinned toolchain image** with Icarus Verilog, Verilator, Yosys, cocotb, Amaranth, MyHDL and
   the sky130 cell library files. Same versions on every machine and in CI. See
   [Toolchain image](#toolchain-image).
@@ -319,7 +319,7 @@ The server offers 14 tools today.
 | `synthesize` | Builds the design from sky130 standard cells with Yosys, following the LibreLane 3.0.14 recipe that Tiny Tapeout uses. Reports cells (flip-flops vs logic), area, top cell types and an estimated tile utilization. Catches loops, double drivers, undriven outputs, cells Tiny Tapeout forbids, and designs far too big for the tile. |
 | `check_equivalence` | Proves that the sky130 gates do what the RTL does, as Yosys reads it. A difference names the output bit and clock cycle; "not proven" says why and is never a pass. It refuses, by name and line, the common constructs that a simulator and synthesis read differently, so run gate-level simulation as well. |
 | `status` | Shows the validation table and writes it to `docs/verification.md`. It only reads the ledger; it never runs a simulation. |
-| `explain` | Answers in plain English from the skills and the glossary. Try `explain('chip-design-loop')`, `explain('latch')` or `explain('list')`. |
+| `explain` | Answers in plain English from the skills and the glossary. Try `explain('chip-design-loop')`, `explain('debug-timing')`, `explain('latch')` or `explain('list')`. |
 
 **Command line.** Two commands come with the install:
 

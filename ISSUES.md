@@ -296,7 +296,10 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 - `SKILL.md` format under `src/siliconsmith/skills/`, served through the server `instructions` and `explain`, like the M0 skills.
 - Use LibreLane 3 names (`PL_TARGET_DENSITY_PCT`, not the old `PL_TARGET_DENSITY`) and TT's tile sizes from `tile_sizes.yaml`.
 - Usual fixes: pipeline a stage, lower the clock, raise tiles, adjust density. Plain English for a beginner.
-Acceptance criteria are finalized in the milestone's plan-mode pass.
+**Acceptance criteria**
+- [x] `debug-timing` and `debug-drc` exist as `SKILL.md` under `src/siliconsmith/skills/`, with YAML front matter, served by `explain` and listed in the catalogue. *Proof:* `tests/test_skills.py`.
+- [x] Both skills use LibreLane 3 `PL_TARGET_DENSITY_PCT` (never the old `PL_TARGET_DENSITY` fraction as a setting) and Tiny Tapeout tile sizes from `tile_sizes.yaml`. *Proof:* `test_debug_skills_use_librelane3_density_and_tt_tiles`.
+- [x] Usual fixes are in plain English: pipeline a stage, lower `clock_hz`, raise tiles (owner decides), adjust density. Hold is not fixed by lowering the clock. *Proof:* `test_debug_timing_names_the_usual_fixes` and `test_debug_drc_names_the_usual_fixes`.
 
 ## [M2-5] Long-running job handles + progress notifications
 **Labels:** `track:digital` `milestone:M2` `mcp`

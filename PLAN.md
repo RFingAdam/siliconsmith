@@ -244,9 +244,12 @@ Skills in M0:
 - `amaranth-style`, `myhdl-style`: beginner patterns (counter, FSM, shift register) and common mistakes (for example: in Amaranth, drive the `sync` domain from `clk` and `rst_n`; in MyHDL, use `modbv` for counters that wrap).
 - `cocotb2-tests`: cocotb 2.x test idioms (`Clock(dut.clk, 20, unit="ns")`, `ClockCycles`, `int(dut.uo_out.value)`, `Covers:` docstrings) and a list of cocotb 1.x idioms that no longer work (`BinaryValue`, `.integer`, `cocotb.fork`, `units=`).
 
+Skills in M2:
+
+- `debug-timing`, `debug-drc` (M2-4): how to read the parsed layout reports and the usual fixes (pipeline a stage, lower the clock, raise tiles, adjust `PL_TARGET_DENSITY_PCT`). LibreLane 3 names only (`PL_TARGET_DENSITY_PCT`, not the old `PL_TARGET_DENSITY` fraction). Tile sizes from Tiny Tapeout's `tile_sizes.yaml`. The agent never changes `tiles` itself.
+
 Later skills:
 
-- `debug-timing`, `debug-drc` (M2-4): how to read the parsed reports and the usual fixes (pipeline a stage, lower the clock, raise tiles, adjust `PL_TARGET_DENSITY_PCT`).
 - `analog-reality`: section 8 of this plan, so agents give honest answers.
 - `analog-flow`: Xschem → ngspice → Magic/KLayout → netgen, TT analog pins and templates.
 - `acoustic-reality`: section 9; sim only, no fab, and what each solver can and cannot do.
