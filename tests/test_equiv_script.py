@@ -189,6 +189,7 @@ def test_stage1_order() -> None:
     wanted = [
         "equiv_make gold gate equiv",
         "hierarchy -top equiv",
+        "equiv_struct",
         "write_rtlil equiv.il",
         "write_json equiv.json",
         "equiv_simple -seq 5",
