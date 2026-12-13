@@ -19,6 +19,7 @@ from siliconsmith.ledger import (
     LEDGER_REL,
     MAX_RUNS,
     Approval,
+    MutationFacts,
     RunRecord,
     RunTest,
     append_run,
@@ -133,6 +134,7 @@ def test_everything_passes_after_full_runs(tmp_path: Path) -> None:
         "synthesis": "not_run",
         "gate_sim": "not_run",
         "equivalence": "not_run",
+        "mutation": "not_run",
         "layout": "not_available",
         "tt_precheck": "not_available",
         "bring_up": "not_available",
@@ -144,6 +146,7 @@ def test_everything_passes_after_full_runs(tmp_path: Path) -> None:
         "Call run_tests with simulator icarus and gl=True"
     )
     assert by_key["equivalence"].evidence.startswith("Call check_equivalence")
+    assert by_key["mutation"].evidence.startswith("Call check_mutation")
     assert by_key["layout"].evidence == "Comes with milestone M2"
     assert by_key["tt_precheck"].evidence == "Comes with milestone M3"
     assert by_key["bring_up"].evidence == "Comes with milestone M3"
@@ -158,7 +161,8 @@ def test_new_project_is_not_run_everywhere(tmp_path: Path) -> None:
         assert got[key] == "not_run"
     assert got["synthesis"] == "not_run" and got["gate_sim"] == "not_run"
     assert got["equivalence"] == "not_run"
-    assert [got[k] for k in STEP_KEYS[9:]] == ["not_available"] * 3
+    assert got["mutation"] == "not_run"
+    assert [got[k] for k in STEP_KEYS[10:]] == ["not_available"] * 3
 
 
 def test_invalid_and_missing_spec(tmp_path: Path) -> None:
@@ -581,6 +585,7 @@ def test_ledger_stores_facts_only(tmp_path: Path) -> None:
         "tests",
         "synth",
         "equiv",
+        "mutation",
     }
     assert set(run["digests"]) == {"check", "sim", "spec", "synth"}
     assert data["approval"]["approved_by"] == "Ada"
@@ -711,7 +716,7 @@ async def test_tool_summary_fits_in_the_worst_case(tmp_path: Path) -> None:
     add_run(project, sim="verilator", tests=long_names, ok=False)
     out = await call_status(tmp_path)
     assert "more lines in details" not in out["summary"]
-    assert len(out["summary"].splitlines()) == 14 and len(out["summary"]) < 2000
+    assert len(out["summary"].splitlines()) == 15 and len(out["summary"]) < 2000
 
 
 def test_document_content(tmp_path: Path) -> None:
@@ -1056,3 +1061,156 @@ def test_ledgers_without_equivalence_records_still_load(tmp_path: Path) -> None:
     add_equiv(project)
     again = load_ledger(project.dir).ledger.runs[-1]
     assert again.tool == "check_equivalence" and again.equiv is not None
+
+
+# -- mutation / weak-test check: the simulation inputs, a strong verdict, and nothing else --------
+
+MUT = {"mutation"}
+
+
+def add_mutation(
+    project: Project,
+    verdict: str | None = "strong",
+    *,
+    ok: bool | None = None,
+    stage: str | None = None,
+    killed: int = 7,
+    survived: int = 3,
+    facts: bool = True,
+    sim: str = "icarus",
+) -> None:
+    ok = verdict == "strong" if ok is None else ok
+    if stage is None:
+        stage = "mutate_timeout" if verdict == "timeout" else str(verdict)
+    scored = killed + survived
+    append_run(
+        project.dir,
+        RunRecord(
+            tool="check_mutation",
+            sim=sim,  # type: ignore[arg-type]
+            at="2026-11-12T14:03:05Z",
+            ok=ok,
+            stage=stage,
+            image=IMAGE,
+            siliconsmith_version=ledger_mod.__version__,
+            digests=compute_digests(project, IMAGE),
+            mutation=MutationFacts(
+                verdict=verdict,
+                kill_rate=(killed / scored) if scored else None,
+                killed=killed,
+                survived=survived,
+                scored=scored,
+                listed=scored or 16,
+                count=16,
+                seed=1,
+            )
+            if facts
+            else None,
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("frontend", "change", "expected"),
+    [
+        ("amaranth", edit("hdl/chip.py"), CHECK_SIM_COV | MUT),
+        ("verilog", edit("src/chip.v", "// changed\n"), CHECK_SIM_COV | MUT),
+        ("amaranth", edit("test/tb.v", "// changed\n"), CHECK_SIM_COV | MUT),
+        ("amaranth", edit("test/test.py"), SIM_COV | MUT),
+        ("amaranth", edit("test/helpers/x.py"), SIM_COV | MUT),
+        ("amaranth", edit("src/config.json", "\n"), set()),
+        ("amaranth", edit("info.yaml", "# changed\n"), set()),
+        ("amaranth", edit("spec.yaml"), {"spec_approved", "coverage"}),
+        ("amaranth", edit("docs/info.md", "more\n"), set()),
+        ("amaranth", edit("build/out.txt"), set()),
+    ],
+    ids=lambda v: v if isinstance(v, str) and not v.startswith("<") else "",
+)
+def test_mutation_goes_stale_exactly_on_the_sim_inputs(
+    tmp_path: Path, frontend: str, change: Any, expected: set[str]
+) -> None:
+    project = make_project(tmp_path, frontend)
+    all_pass(project)
+    add_mutation(project)
+    assert states(project)["mutation"] == "pass"
+    assert stale_set(project) == set()
+    change(project)
+    assert stale_set(project) == expected
+
+
+def test_mutation_image_makes_it_stale(tmp_path: Path) -> None:
+    project = make_project(tmp_path)
+    all_pass(project)
+    add_mutation(project)
+    assert stale_set(project, "example/toolchain:ctx-bbbb") == CHECK_SIM_COV | MUT
+
+
+def test_mutation_not_run_pass_and_the_text_of_each_state(tmp_path: Path) -> None:
+    project = make_project(tmp_path)
+    assert evidence(project, "mutation") == (
+        "not_run",
+        "Call check_mutation to score the tests",
+    )
+    add_mutation(project)
+    state, text = evidence(project, "mutation")
+    assert state == "pass" and "7/10" in text
+    add_mutation(project, "weak", killed=2, survived=8)
+    state, text = evidence(project, "mutation")
+    assert state == "fail" and "look weak" in text
+    add_mutation(project, "baseline_failed", killed=0, survived=0)
+    assert evidence(project, "mutation") == (
+        "fail",
+        "check_mutation: the original tests did not pass",
+    )
+    add_mutation(project, "no_mutants", killed=0, survived=0)
+    assert "no usable faults" in evidence(project, "mutation")[1]
+    add_mutation(project, "too_few", killed=2, survived=0)
+    assert "not enough scored" in evidence(project, "mutation")[1]
+    add_mutation(project, "timeout", ok=False, killed=0, survived=0)
+    assert evidence(project, "mutation") == ("fail", "check_mutation: ran out of time")
+    add_mutation(project)  # the latest record decides
+    assert states(project)["mutation"] == "pass"
+
+
+def test_a_mutation_that_stopped_at_lint_says_nothing_about_the_tests(tmp_path: Path) -> None:
+    project = make_project(tmp_path)
+    add_mutation(project, None, ok=False, stage="lint", facts=False)
+    assert states(project)["mutation"] == "not_run"
+    add_mutation(project)
+    add_mutation(project, None, ok=False, stage="elaborate", facts=False)
+    assert states(project)["mutation"] == "pass"  # the earlier verdict still stands
+
+
+def test_only_an_ok_strong_record_with_its_facts_ever_reads_as_pass(tmp_path: Path) -> None:
+    project = make_project(tmp_path)
+    add_mutation(project, "weak", ok=True, killed=2, survived=8)
+    assert states(project)["mutation"] == "fail"
+    add_mutation(project, "strong", ok=False)
+    assert states(project)["mutation"] == "fail"
+    add_mutation(project, "strong", ok=True, stage="weak")
+    assert states(project)["mutation"] == "fail"
+    add_mutation(project, None, ok=True, stage="strong", facts=False)
+    assert states(project)["mutation"] == "fail"
+
+
+def test_a_lint_clean_mutation_record_is_check_evidence(tmp_path: Path) -> None:
+    project = make_project(tmp_path)
+    add_mutation(project)
+    got = states(project)
+    assert got["check"] == "pass" and got["mutation"] == "pass"
+    assert got["sim_icarus"] == "not_run"
+
+
+def test_ledgers_without_mutation_records_still_load(tmp_path: Path) -> None:
+    project = make_project(tmp_path)
+    all_pass(project)
+    path = project.dir / LEDGER_REL
+    data = json.loads(path.read_text())
+    for run in data["runs"]:
+        run.pop("mutation", None)
+    path.write_text(json.dumps(data))
+    assert load_ledger(project.dir).problem is None
+    assert states(project)["mutation"] == "not_run"
+    add_mutation(project)
+    again = load_ledger(project.dir).ledger.runs[-1]
+    assert again.tool == "check_mutation" and again.mutation is not None

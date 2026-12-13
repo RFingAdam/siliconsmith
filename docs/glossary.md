@@ -185,3 +185,11 @@ The short file `spec.yaml`: the clock, the pin meanings and the numbered require
 ## Requirement coverage
 
 Whether each numbered requirement in the spec has at least one passing test that says it covers it (`Covers: R1`). Full coverage means every requirement is tested, not that the tests are good enough.
+
+## Mutation testing
+
+A check that asks whether the tests would notice a bug. The tool injects small faults into the design (Yosys `mutate`) and reruns the same tests. A test suite that still passes is too weak: it did not look at the behaviour the fault changed. `check_mutation` reports how many faults the tests catch.
+
+## Kill rate
+
+The share of scored faults whose tests failed (the tests "killed" the mutant). Surviving faults are either equivalent to the original or untested behaviour. `check_mutation` needs at least 70% killed, from at least four scored mutants, before it says the tests look strong.
