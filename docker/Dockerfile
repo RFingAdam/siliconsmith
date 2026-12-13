@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Siliconsmith toolchain image: simulation stage (M0) plus the ten sky130 files that synthesis and
-# gate-level simulation need (M1). linux/amd64 only.
+# gate-level simulation need (M1). linux/amd64 and linux/arm64. The ubuntu:24.04 and
+# verilator/verilator:v5.046 pins are multi-arch index digests; pip hashes in requirements.lock
+# cover both manylinux platforms.
 # The build context is docker/ and nothing else: the image tag is a hash of this folder.
 
 # Ubuntu archive snapshot, shared by the pdk and final stages (each stage re-declares the ARG).

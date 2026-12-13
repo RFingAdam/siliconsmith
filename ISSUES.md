@@ -422,7 +422,10 @@ Acceptance criteria are finalized in the milestone's plan-mode pass.
 - Streamable HTTP transport: whoever can call the tools can start containers, so bind to loopback only unless a bearer token is configured; validate `Origin`; turn DNS-rebinding protection on explicitly (the MCP SDK enables it automatically only for localhost hosts); a test shows a request with a foreign `Origin` is refused.
 - arm64 image (`linux/arm64`) for Apple Silicon and ARM Linux, with the same pins where upstream provides them.
 - A hosted corresponding-source bundle per published image (for example a release asset or OCI artifact named after the image digest), in addition to `SOURCES.txt` and the written offer. It is the backstop if the Ubuntu archive or an upstream source that `SOURCES.txt` points at disappears: for the GPL-3.0 components we remain responsible for that source staying available (`THIRD_PARTY_LICENSES.md` rule 3).
-Acceptance criteria are finalized in the milestone's plan-mode pass.
+**Acceptance criteria**
+- [x] `siliconsmith server --transport http` serves Streamable HTTP on loopback without a token; a non-loopback bind without a token (or without `--allowed-host`) is refused; DNS-rebinding protection is always on; a request with a foreign `Origin` is 403. *Proof:* `tests/test_http.py`.
+- [x] `image.yml` builds `linux/amd64` and `linux/arm64` on native runners and publishes a multi-arch `ctx-<h>` tag, with the same Dockerfile pins. *Proof:* `.github/workflows/image.yml`; `test_image_workflow_builds_both_architectures`.
+- [x] Each newly published image gets a hosted corresponding-source bundle (`ghcr.io/rfingadam/siliconsmith-toolchain-sources` tagged `ctx-<h>` and `sha256-<digest>`), in addition to `SOURCES.txt` and the written offer. *Proof:* `scripts/pack_source_bundle.py`, the `source-bundle` job, `tests/test_source_bundle.py`.
 
 ---
 

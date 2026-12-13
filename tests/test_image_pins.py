@@ -120,3 +120,27 @@ def test_dockerfile_checks_the_pdk_tarball_hashes() -> None:
     assert "sha256sum --strict -c" in text
     assert re.search(r"^ARG PDK_COMMON_SHA256=[0-9a-f]{64}$", text, re.M)
     assert re.search(r"^ARG PDK_HD_SHA256=[0-9a-f]{64}$", text, re.M)
+
+
+def test_dockerfile_and_lock_cover_arm64() -> None:
+    dockerfile = (REPO_ROOT / "docker" / "Dockerfile").read_text()
+    assert "linux/arm64" in dockerfile
+    lock_help = (REPO_ROOT / "docker" / "requirements.in").read_text()
+    assert "aarch64-manylinux_2_39" in lock_help
+
+
+def test_image_workflow_builds_both_architectures() -> None:
+    data = yaml.safe_load((REPO_ROOT / ".github/workflows/image.yml").read_text())
+    pr_rows = data["jobs"]["build"]["strategy"]["matrix"]["include"]
+    publish_rows = data["jobs"]["publish-arch"]["strategy"]["matrix"]["include"]
+    for rows in (pr_rows, publish_rows):
+        platforms = {row["platform"] for row in rows}
+        runners = {row["runner"] for row in rows}
+        assert platforms == {"linux/amd64", "linux/arm64"}
+        assert runners == {"ubuntu-24.04", "ubuntu-24.04-arm"}
+    source = data["jobs"]["source-bundle"]
+    assert source["needs"] == ["decide", "manifest"]
+    text = (REPO_ROOT / ".github/workflows/image.yml").read_text()
+    assert "siliconsmith-toolchain-sources" in text
+    assert "pack_source_bundle.py" in text
+    assert "SOURCES_IMAGE}:sha256-" in text
