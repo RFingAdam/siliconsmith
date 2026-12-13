@@ -25,9 +25,10 @@ named) instead of a verdict. What it does NOT spot is left to gate-level simulat
   Verilator's tree and Icarus's and Yosys's elaborations in `equiv`);
 * a constant expression that Yosys evaluates differently from a simulator: a size cast or an
   unbased `'1` inside a localparam, `$rtoi` in any constant expression (a localparam or a
-  generate condition); only a parameter value on which the simulator and Verilator disagree is
-  refused (an untyped `localparam` that overflows, `localparam K = 8'hff + 8'h01`, is: Icarus
-  makes it 9'h100, Verilator 8'h00);
+  generate condition); a parameter value or width that Yosys elaborates differently from
+  the simulator is refused (`equiv_elab`); a select outside the range inside a constant
+  function that never appears as a dumped parameter is not (an untyped `localparam` that
+  overflows, `localparam K = 8'hff + 8'h01`, is: Icarus makes it 9'h100, Verilator 8'h00);
 * anything else that depends on the order in which a simulator runs events.
 
 ## What this module does

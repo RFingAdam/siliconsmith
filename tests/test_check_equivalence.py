@@ -488,5 +488,6 @@ def test_the_description_says_what_is_and_is_not_checked() -> None:
         "tri-state",
         "300 s",
         "seconds for a small design",
+        "write_rtlil after hierarchy",
     ):
         assert phrase in text, phrase

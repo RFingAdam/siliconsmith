@@ -15,12 +15,14 @@ attribute \src "core.v:12.5-12.24"
 parameter \M 32'00000000000000000000000000001000
 ```
 
-`equiv_elab.parameters` reads every `parameter \NAME W'bits` that has an `\src` attribute on the
-same or a preceding line, and maps `(file, line, name)` to the integer value and the written
-width. Yosys copies a default into each element of an instance array with no `\src` (`INV` on
-`arradd`, `K` on `arrnest`); those are skipped, not compared. `equiv_elab.disagreement` then
-compares the sourced values with Icarus's, the same way `equiv_icarus.disagreement` compares
-Icarus with Verilator. An empty dump is fail-closed (`not_proven`).
+`equiv_elab.parameters` reads every `parameter \NAME W'bits` (optional `'s`) that has an `\src`
+attribute on the same or a preceding line, and maps `(file, line, name)` to the integer value
+and the written width. Yosys copies a default into each element of an instance array with no
+`\src` (`INV` on `arradd`, `K` on `arrnest`); those are skipped, not compared.
+`equiv_elab.disagreement` compares the sourced values with Icarus's (unsigned or two's-complement
+reading, so `localparam integer M = -1` matches). `equiv_elab.shape_disagreement` compares
+widths, with the same 32-bit taught-code exception as Icarus vs Verilator. An empty dump is
+fail-closed (`not_proven`).
 
 `read_verilog -dump_ast2` and `-dump_vlog2` were not used: they dump before `hierarchy`, so they
 do not name instance paths, and their format is not stable across Yosys 0.62 patches. `$paramod`

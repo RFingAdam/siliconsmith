@@ -774,8 +774,10 @@ start value wider; a select outside \
 the range inside a constant function, \
 also in a parameter's value, which Yosys 0.62 evaluates to an undefined value: the gates \
 can differ even \
-where Icarus and Verilator agree, and the verdict can change with unrelated edits; only a \
-parameter value on which the simulator and Verilator disagree is refused), an untyped \
+where Icarus and Verilator agree, and the verdict can change with unrelated edits; a \
+parameter value or width that Yosys elaborates differently from the simulator is refused, \
+and a select outside the range inside a constant function that never appears as a dumped \
+parameter is not), an untyped \
 localparam that Verilator and the gates make exactly 32 bits wide and Icarus wider, computed \
 with an unsized number (W - 1 has 33 bits there, W * 2 64) or with sized 32-bit numbers \
 (32'hffff_ffff + 32'h0 has 33): a concatenation, $bits, ^ or an expression that overflows 32 \
