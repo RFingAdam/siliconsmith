@@ -167,6 +167,10 @@ GENERATOR_MODULES = [
     "scaffold.py",
     "wrapper.py",
     "status.py",
+    "tt_sync.py",
+    "tt_docs.py",
+    "tt_export.py",
+    "tools/export_tt.py",
     "worker/wrapper_gen.py",
     "worker/emit.py",
 ]

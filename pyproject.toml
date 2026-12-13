@@ -42,6 +42,9 @@ path = "src/siliconsmith/_version.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/siliconsmith"]
+# tt.lock lives at the repo root; the wheel needs it so export_tt can pin Tiny Tapeout's action.
+[tool.hatch.build.targets.wheel.force-include]
+"tt.lock" = "siliconsmith/tt.lock"
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers"

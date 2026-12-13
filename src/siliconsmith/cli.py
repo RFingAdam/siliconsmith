@@ -5,6 +5,7 @@
 
 `server` starts the MCP server. `status <dir>` prints the validation table and rewrites
 `docs/verification.md`. `approve <dir>` is the owner's approval of the spec; it needs a terminal.
+`export-tt <dir>` writes a Tiny Tapeout repo to `export/tt/` inside the project.
 """
 
 from __future__ import annotations
@@ -35,6 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
     for name, text in (
         ("status", "show which validation steps pass and write docs/verification.md"),
         ("approve", "the owner approves spec.yaml (needs a terminal; agents must not run this)"),
+        (
+            "export-tt",
+            "write a Tiny Tapeout repo to export/tt/ (never orders or submits a shuttle)",
+        ),
     ):
         command = sub.add_parser(name, help=text, description=text)
         command.add_argument("dir", help="the project folder (it contains siliconsmith.toml)")
@@ -88,6 +93,24 @@ def _status(directory: str, image: str | None) -> int:
     return 0
 
 
+def _export_tt(directory: str) -> int:
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from siliconsmith.tt_export import EXPORT_REL, export_project
+
+    project = _load(directory)
+    if project is None:
+        return 2
+    try:
+        result = export_project(project)
+    except ToolError as exc:
+        print(f"siliconsmith: {exc}", file=sys.stderr)
+        return 1
+    print(f"exported {project.name} to {project.dir / EXPORT_REL} ({len(result.files)} files)")
+    print("Siliconsmith never orders or submits a Tiny Tapeout shuttle.")
+    return 0
+
+
 def _approve(directory: str) -> int:
     from siliconsmith.approval import REFUSAL, approve_project, have_terminal
 
@@ -114,6 +137,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _status(args.dir, args.image)
     if args.command == "approve":
         return _approve(args.dir)
+    if args.command == "export-tt":
+        return _export_tt(args.dir)
     parser.print_help()
     return 0
 

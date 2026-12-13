@@ -19,7 +19,8 @@ DESCRIPTION = """\
 Write a design source file or a doc, replacing the whole file. Always send the full new \
 content: diffs and patches are not accepted. Allowed paths: hdl/**/*.py for Amaranth and MyHDL \
 projects (the entry file is hdl/<name>.py); src/<name>.v for Verilog projects; docs/**/*.md \
-(except the generated docs/verification.md). Tests go through write_test instead. Content must \
+(except the generated docs/verification.md and docs/info.md, which come from spec.yaml). Tests \
+go through write_test instead. Content must \
 be UTF-8 text of at most 256 KiB. A .py file gets a syntax check (it is never run); the file is \
 saved even when the check fails, and then ok is false with file:line:col and the message.
 """

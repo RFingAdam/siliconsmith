@@ -60,6 +60,10 @@ Set `SILICONSMITH_IMAGE` to test against an image with another name.
   because a new tag is not published yet) and runs `uv run pytest -m integration`.
 - **image** (a separate workflow, only when `docker/` or `image.yml` changes): builds and smoke-tests
   the image on pull requests, and publishes it to GHCR on `main`.
+- **tt-compat** (a separate workflow, when the export path, `tt.lock` or the counter fixture
+  changes): exports the Verilog counter with `export_tt`, then runs Tiny Tapeout's `gds`,
+  `precheck` and `gl_test` actions at the versions pinned in `tt.lock`. It never orders or
+  submits a shuttle.
 
 ### Files that must stay in sync
 

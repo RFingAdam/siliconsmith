@@ -1,6 +1,6 @@
 # Siliconsmith: plan for an open-source AI chip-design agent
 
-**Status:** Digital milestone M0 tools work (create, spec, write, emit, lint, simulate on Icarus and Verilator, waves, status and ledger, explain). Milestone M1 (synthesis, gate-level simulation, equivalence) has all its tools: the sky130 files and `tt.lock` are in, and `synthesize` (M1-1), gate-level simulation (`run_tests` with `gl=true`, M1-2) and the equivalence check (`check_equivalence`, M1-3) are available. Layout and Tiny Tapeout export come in M2 and M3; `ISSUES.md` and the GitHub issues track what has landed.
+**Status:** Digital milestone M0 tools work (create, spec, write, emit, lint, simulate on Icarus and Verilator, waves, status and ledger, explain). Milestone M1 (synthesis, gate-level simulation, equivalence) has all its tools: the sky130 files and `tt.lock` are in, and `synthesize` (M1-1), gate-level simulation (`run_tests` with `gl=true`, M1-2) and the equivalence check (`check_equivalence`, M1-3) are available. M3-4 adds `export_tt` (a Tiny Tapeout-shaped folder at `export/tt/`) and the automated `tt-compat.yml` gate; layout (M2) and the rest of M3 are not done. `ISSUES.md` and the GitHub issues track what has landed.
 **Owner:** Adam Engelbrecht (GitHub `RFingAdam`).
 **Repo:** [`RFingAdam/siliconsmith`](https://github.com/RFingAdam/siliconsmith)
 **License:** AGPL-3.0-or-later for the code (Apache-2.0 for templates, skills, examples and everything generated into a user's project; versions up to commit `f752b50` were Apache-2.0)
@@ -152,7 +152,7 @@ Implement **digital M0 first**. CI must be green before the next milestone on an
 ```
 siliconsmith.toml  name and front-end; written once by create_project; agents cannot write it
 spec.yaml          the only source of clock_hz, pins and requirements (section 5.7)
-info.yaml          TT yaml_version 6, written with yaml.safe_dump at create time
+info.yaml          TT yaml_version 6, generated from spec.yaml (clock, tiles, pinout, title, language, top_module, source_files)
 hdl/<name>.py      Amaranth or MyHDL source (the entry file; helpers may sit beside it)
 src/<name>.v       the core: hand-written (Verilog) or generated ("generated, do not edit")
 src/project.v      the tt_um_<name> wrapper, generated and owned by the tool
@@ -160,7 +160,7 @@ src/config.json    TT template; CLOCK_PERIOD is generated from spec.yaml from M1
 test/tb.v, test/Makefile, test/requirements.txt
                    TT template files, patched only for the instance and source names
 test/test.py       cocotb 2.x tests; each docstring says which requirements it covers
-docs/info.md       TT template; docs/verification.md is generated (section 5.7)
+docs/info.md       generated from spec.yaml (pin table and test steps); docs/verification.md is generated (section 5.7)
 build/             all build output (the only folder the container can write)
 .siliconsmith/     ledger.json, written only by the host (section 5.7)
 ```
@@ -202,7 +202,7 @@ The server uses the official MCP Python SDK v2 (`mcp>=2.3,<3`). One module per t
 | `export_tt` | none (title, author, description, pins and clock come from `create_project` and `spec.yaml`) | A TT-format repo (`info.yaml`, `src/`, `test/`, `docs/info.md`, `.github/workflows`) written to a fixed export directory inside the project, never to an agent-chosen `repo_dir` | M3 |
 | `tt_precheck` | none | Result of TT's precheck on the export directory *(M3-2 decides: local run in TT's own environment, or CI only)* | M3 |
 
-**Write allow-list.** Verilog projects may write `src/<name>.v`; Amaranth and MyHDL projects may write `hdl/**/*.py`. All projects may write `spec.yaml`, `test/**/*.py` (not `conftest.py`) and `docs/**/*.md`, except the generated `docs/verification.md`. Dotfiles, Makefiles and `*.mk` files are never writable. A rejected write names the file the agent should use instead. No tool can approve the spec (section 5.7).
+**Write allow-list.** Verilog projects may write `src/<name>.v`; Amaranth and MyHDL projects may write `hdl/**/*.py`. All projects may write `spec.yaml`, `test/**/*.py` (not `conftest.py`) and `docs/**/*.md`, except the generated `docs/verification.md` and `docs/info.md`. Dotfiles, Makefiles and `*.mk` files are never writable. A rejected write names the file the agent should use instead. No tool can approve the spec (section 5.7).
 
 **Simulation details.** `run_tests` uses the cocotb 2.1 Python runner with `tb` as the top level and a 1 ns / 1 ps timescale. Verilator gets `--timing` (TT's `tb.v` contains a delay) and `--trace-fst` when waves are requested.
 
@@ -265,7 +265,7 @@ requirements:    [{id: R<n>, text, limit: {min, typ, max, unit}}]    (limit is o
 open_questions:  [...]
 ```
 
-`write_spec` validates it and reports errors with the field path. `create_project` writes a valid stub. The optional `limit` is a datasheet-style min/typ/max, meant mainly for the analog and acoustic tracks. The optional `tiles` field (default `"1x1"`, only Tiny Tapeout's own tile names) is how the agent can act on "too big"; a bigger tile costs the owner money, so the agent never changes `tiles` itself: it asks the owner, or in a headless run keeps the current tile and writes the assumption to `open_questions`. `src/config.json` `CLOCK_PERIOD` (a one-line text patch that keeps TT's `"//"` comment keys) and `info.yaml` `clock_hz`, `tiles` and `pinout` are written by the tools from the spec (`tt_sync.py`: at `create_project`, after every valid `write_spec`, and under the lock before each M1 tool's digest snapshot) and are never agent-writable (M1-1). A clock above 66 MHz (the TT IO limit) is a warning.
+`write_spec` validates it and reports errors with the field path. `create_project` writes a valid stub. The optional `limit` is a datasheet-style min/typ/max, meant mainly for the analog and acoustic tracks. The optional `tiles` field (default `"1x1"`, only Tiny Tapeout's own tile names) is how the agent can act on "too big"; a bigger tile costs the owner money, so the agent never changes `tiles` itself: it asks the owner, or in a headless run keeps the current tile and writes the assumption to `open_questions`. `src/config.json` `CLOCK_PERIOD` (a one-line text patch that keeps TT's `"//"` comment keys), `info.yaml` (`clock_hz`, `tiles`, `pinout`, `title`, `description`, `language`, `top_module`, `source_files`) and `docs/info.md` (pin table and test steps) are written by the tools from the spec (`tt_sync.py`: at `create_project`, after every valid `write_spec`, and under the lock before each M1 tool's digest snapshot) and are never agent-writable (M1-1 / M3-4). A clock above 66 MHz (the TT IO limit) is a warning.
 
 **Coverage tags.** Each cocotb test says in its docstring which requirements it checks, for example `Covers: R1, R2`. The tool reads these tags with Python's `ast` module; it never runs the test file to find them. An unknown requirement id is a warning. A skipped test does not count as coverage.
 

@@ -1,0 +1,154 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# M3-4: export the Verilog counter, then run Tiny Tapeout's gds, precheck and
+# gl_test actions in one workflow. The action SHA and tt-support-tools commit
+# come from tt.lock (Tiny Tapeout moves its shuttle tags, and the action
+# checks out tt-support-tools at main unless tools-ref is set).
+#
+# Siliconsmith never orders or submits a Tiny Tapeout shuttle. This workflow
+# only proves an exported repo passes TT's checks; the owner pushes by hand.
+
+name: tt-compat
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/tt-compat.yml"
+      - "tt.lock"
+      - "src/siliconsmith/tt_lock.py"
+      - "src/siliconsmith/tt_docs.py"
+      - "src/siliconsmith/tt_sync.py"
+      - "src/siliconsmith/tt_export.py"
+      - "src/siliconsmith/tools/export_tt.py"
+      - "src/siliconsmith/scaffold.py"
+      - "src/siliconsmith/spec.py"
+      - "src/siliconsmith/wrapper.py"
+      - "src/siliconsmith/cli.py"
+      - "src/siliconsmith/templates/**"
+      - "tests/fixtures/counter/**"
+      - "scripts/export_tt_counter.py"
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - ".github/workflows/tt-compat.yml"
+      - "tt.lock"
+      - "src/siliconsmith/tt_lock.py"
+      - "src/siliconsmith/tt_docs.py"
+      - "src/siliconsmith/tt_sync.py"
+      - "src/siliconsmith/tt_export.py"
+      - "src/siliconsmith/tools/export_tt.py"
+      - "src/siliconsmith/scaffold.py"
+      - "src/siliconsmith/spec.py"
+      - "src/siliconsmith/wrapper.py"
+      - "src/siliconsmith/cli.py"
+      - "src/siliconsmith/templates/**"
+      - "tests/fixtures/counter/**"
+      - "scripts/export_tt_counter.py"
+  workflow_dispatch:
+
+concurrency:
+  group: tt-compat-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.7"
+
+jobs:
+  export:
+    name: export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Export the Verilog counter (export_tt)
+        run: uv run python scripts/export_tt_counter.py --dest "$RUNNER_TEMP/tt-export"
+      - name: Upload the Tiny Tapeout tree
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tt-export
+          path: ${{ runner.temp }}/tt-export
+          include-hidden-files: true
+          if-no-files-found: error
+
+  gds:
+    name: gds
+    needs: export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Download the export
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tt-export
+          path: ${{ runner.temp }}/tt-export
+      - name: Place the Tiny Tapeout repo at the workspace root
+        run: |
+          src="${{ runner.temp }}/tt-export"
+          if [ -f "$src/info.yaml" ]; then
+            cp -a "$src"/. .
+          elif [ -f "$src/tt-export/info.yaml" ]; then
+            cp -a "$src/tt-export"/. .
+          else
+            echo "Could not find info.yaml in the export artifact:"
+            find "$src" -maxdepth 4 -print
+            exit 1
+          fi
+          test -f info.yaml
+          test -f src/project.v
+          test -f src/counter.v
+          test -d test
+      - name: Build GDS
+        uses: TinyTapeout/tt-gds-action@395eedb3eeec3c2f4961c3b04ff2cf87f5525636 # ttsky26e
+        with:
+          pdk: sky130A
+          tools-ref: 9d13ff3e3e6202090740110438c6a10c1d62ca0f
+
+  precheck:
+    name: precheck
+    needs: gds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Run Tiny Tapeout Precheck
+        uses: TinyTapeout/tt-gds-action/precheck@395eedb3eeec3c2f4961c3b04ff2cf87f5525636 # ttsky26e
+        with:
+          tools-ref: 9d13ff3e3e6202090740110438c6a10c1d62ca0f
+
+  gl_test:
+    name: gl_test
+    needs: gds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Download the export
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tt-export
+          path: ${{ runner.temp }}/tt-export
+      - name: Place the Tiny Tapeout repo at the workspace root
+        run: |
+          src="${{ runner.temp }}/tt-export"
+          if [ -f "$src/info.yaml" ]; then
+            cp -a "$src"/. .
+          elif [ -f "$src/tt-export/info.yaml" ]; then
+            cp -a "$src/tt-export"/. .
+          else
+            echo "Could not find info.yaml in the export artifact:"
+            find "$src" -maxdepth 4 -print
+            exit 1
+          fi
+          test -f test/Makefile
+      - name: GL test
+        uses: TinyTapeout/tt-gds-action/gl_test@395eedb3eeec3c2f4961c3b04ff2cf87f5525636 # ttsky26e

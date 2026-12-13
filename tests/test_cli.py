@@ -50,6 +50,17 @@ def test_server_subcommand_help() -> None:
     assert "--root" in proc.stdout
 
 
+def test_export_tt_cli_writes_export_folder(tmp_path: Path) -> None:
+    from siliconsmith.tt_export import EXPORT_REL, export_counter_fixture
+
+    work = tmp_path / "work"
+    export_counter_fixture(tmp_path / "ignore", work=work)
+    project = work / "counter"
+    code = main(["export-tt", str(project)])
+    assert code == 0
+    assert (project / EXPORT_REL / "info.yaml").is_file()
+
+
 def test_package_init_imports_nothing() -> None:
     """The in-container worker copies __init__.py and relies on it importing nothing."""
     code = (

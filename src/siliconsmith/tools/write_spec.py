@@ -50,8 +50,9 @@ Tiles are the chip area rented on Tiny Tapeout, and bigger tiles cost the owner 
 headless run with nobody to ask, keep the current tile and write the assumption to \
 open_questions. A bad tiles value lists the allowed ones.
 
-After a valid save the tool copies the clock and tiles into src/config.json and info.yaml for \
-you (you cannot edit those files); a clock above 66 MHz is saved with a warning.
+After a valid save the tool copies the clock, tiles, pinout, top_module and source_files into \
+info.yaml, CLOCK_PERIOD into src/config.json, and the pin table and test steps into \
+docs/info.md (you cannot edit those files); a clock above 66 MHz is saved with a warning.
 
 On errors ok is false and details.errors lists {path, message} (for example pins.ui.8 or \
 requirements[1].id). Fix them and call again. Then write tests whose docstrings say \
@@ -128,7 +129,8 @@ def register(server: MCPServer, ctx: ServerContext) -> None:
             next_hints=[
                 "Write tests with write_test; give each test a docstring line such as "
                 "'Covers: R1, R2' naming the requirement ids above.",
-                "src/config.json (CLOCK_PERIOD) and info.yaml (clock_hz, tiles, pinout) are kept "
-                "in sync from spec.yaml by the tools; do not try to edit them.",
+                "src/config.json (CLOCK_PERIOD), info.yaml (clock, tiles, pinout, top_module, "
+                "source_files) and docs/info.md (pin table and test steps) are kept in sync "
+                "from spec.yaml; do not try to edit them.",
             ],
         )

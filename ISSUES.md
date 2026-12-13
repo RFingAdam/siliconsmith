@@ -339,7 +339,13 @@ Acceptance criteria are finalized in the milestone's plan-mode pass.
 **Key constraints**
 - `tt-compat.yml` runs `export_tt` for the counter, then TT's `tt-gds-action` (`gds`, `precheck`, `gl_test`) in one workflow run, at the shuttle tag and tt-support-tools commit pinned in `tt.lock` (TT moves its tags, and the action uses tt-support-tools `main` by default).
 - `info.yaml` (pinout, `clock_hz`, `top_module`, `source_files`) and the pin table and test steps in `docs/info.md` are generated from `spec.yaml`, so there is one source of truth.
-Acceptance criteria are finalized in the milestone's plan-mode pass.
+**Acceptance criteria**
+- [x] `tt-compat.yml` exports the Verilog counter with `export_tt` (via `scripts/export_tt_counter.py` / `siliconsmith export-tt`), then runs TinyTapeout/tt-gds-action `gds`, `precheck` and `gl_test` in one workflow. *Proof:* `.github/workflows/tt-compat.yml`; `tests/test_tt_compat.py`.
+- [x] The action is pinned to `shuttle.gds_action_commit` and `tools-ref` is `tt_support_tools.commit` from `tt.lock` (not `main`). *Proof:* `test_tt_compat_workflow_is_pinned_to_tt_lock`.
+- [x] `info.yaml` `pinout`, `clock_hz`, `tiles`, `title`, `description`, `language`, `top_module` and `source_files` are generated from `spec.yaml` and the project name / front-end. *Proof:* `tests/test_tt_sync.py`, `tests/test_tt_export.py`.
+- [x] `docs/info.md` pin table and How-to-test steps are generated from `spec.yaml` pins and requirements. Agents cannot write that file. *Proof:* `tests/test_tt_docs.py`, `tests/test_paths.py`.
+- [x] `export_tt` writes only to `export/tt/` inside the project (no `repo_dir` argument) and never orders or submits a shuttle. *Proof:* `test_export_tt_tool_has_no_repo_dir`, `test_export_writes_only_to_export_tt`.
+- [x] Unit tests cover the generators and the export tree; an integration test exports the Verilog counter after `emit_verilog`. *Proof:* `tests/test_tt_export.py`, `tests/integration/test_export.py`.
 
 ## [M3-5] Demo-board bring-up test (microcotb) + shuttle guide
 **Labels:** `track:digital` `milestone:M3` `tinytapeout` `docs`

@@ -25,6 +25,7 @@ TOOL_MODULES: tuple[str, ...] = (
     "inspect_waves",
     "synthesize",
     "check_equivalence",
+    "export_tt",
     "status",
     "explain",
 )
