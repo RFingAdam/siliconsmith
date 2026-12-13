@@ -2810,8 +2810,9 @@ class _Walk:
     # where a select points ----------------------------------------------------------------
 
     def place(self, node: dict[str, Any]) -> tuple[dict[str, Any], int, int | None] | None:
-        """`(VARREF, first bit, bits)` of a variable, a constant select or a constant array
-        element of one (bits None: the whole variable); None for anything else."""
+        """`(VARREF, first bit, bits)` of a variable, a constant select (including a bit
+        select) or a constant array element of one (bits None: the whole variable); None for
+        anything else."""
         kind = node.get("type")
         if kind in ("VARREF", "VARXREF"):
             return node, 0, None
@@ -2823,6 +2824,13 @@ class _Walk:
             if at is None or lsb is None or not isinstance(width, int):
                 return None
             return at[0], at[1] + lsb, width
+        if kind == "SELBIT":
+            inner = _only(node, "fromp")
+            bit = _const(_only(node, "bitp"))
+            at = self.place(inner) if inner is not None else None
+            if at is None or bit is None:
+                return None
+            return at[0], at[1] + bit, 1
         if kind == "ARRAYSEL":
             inner = _only(node, "fromp")
             index = _const(_only(node, "bitp"))
@@ -2847,7 +2855,7 @@ class _Walk:
         if node is None or self.found is not None:
             return
         kind = node.get("type")
-        if kind in ("SEL", "ARRAYSEL"):
+        if kind in ("SEL", "SELBIT", "ARRAYSEL"):
             at = self.place(node)
             if at is not None and at[0].get("access") in ("RD", "RW"):
                 self.check(at[0], self.mask(at[0], at[1], at[2]), done)

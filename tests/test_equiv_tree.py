@@ -438,6 +438,23 @@ def test_constant_selects_count_bit_by_bit() -> None:
     assert got is not None
 
 
+def test_constant_bit_selects_count_bit_by_bit() -> None:
+    writes = [
+        assign(
+            {"type": "SELBIT", "fromp": [w("(T)", "t", 3)], "bitp": [const(f"32'h{i}")]},
+            r("(I)", "a", 3),
+        )
+        for i in range(8)
+    ]
+    assert early(*writes, read_t()) is None
+    assert early(*writes[:7], read_t()) is not None  # one bit still unread
+    varbit = assign(
+        {"type": "SELBIT", "fromp": [w("(T)", "t", 3)], "bitp": [r("(I)", "a", 3)]},
+        r("(I)", "a", 3),
+    )
+    assert early(varbit, read_t()) is not None  # a variable index writes nothing
+
+
 def test_a_variable_select_and_a_nonblocking_write_add_nothing() -> None:
     varsel = assign(sel(w("(T)", "t", 3), r("(I)", "a", 3), 8), r("(I)", "a", 3))
     assert early(varsel, read_t()) is not None
