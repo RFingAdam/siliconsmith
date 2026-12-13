@@ -193,7 +193,7 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 **Text and tree rules**
 - [x] A loop that fills a vector bit by bit, followed by a read after the loop (`fillvec`; neighbour `fillvecx`, a unit test: Yosys NODRIVER stops the incomplete fill before the guard).
 - [x] A full `case` without `default` over untyped localparam labels is seen as full (`caselp`; neighbour `caselpx`).
-- [x] A positional port connection to an element of a wire array can be placed (`posarr`; neighbour `posarrx`).
+- [x] A positional port connection to an element of a wire array can be placed (`posarr`; neighbour is the elab unit test: a concat `{arr[0]}` is not a port, and Yosys proves a concat of array bits equivalent).
 - [x] A dead call inside an always block is skipped (`deadalw`; neighbour `deadasn` stays refused).
 - [x] `for (bit [3:0] i ...)` (`forbit`; neighbour `bitreg`).
 **Generate conditions and constant selects**

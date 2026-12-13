@@ -2657,39 +2657,80 @@ def _bit_lhs(lhs: dict[str, Any] | None) -> tuple[dict[str, Any] | None, dict[st
     kind = lhs.get("type")
     if kind == "SELBIT":
         return _only(lhs, "fromp"), _only(lhs, "bitp")
-    if kind == "SEL" and lhs.get("widthConst") == 1:
+    if kind == "SEL" and lhs.get("widthConst") in (1, "1"):
         return _only(lhs, "fromp"), _only(lhs, "lsbp")
     return None, None
 
 
+def _as_nodes(value: Any) -> list[dict[str, Any]]:
+    """The dict nodes in a JSON child pointer (a list, or one node Verilator did not wrap)."""
+    if isinstance(value, dict):
+        return [value]
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, dict)]
+    return []
+
+
 def _loop_fill_parts(
     loop: dict[str, Any],
-) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any]] | None:
-    """`(LOOPTEST, body, step)` of a `for`, with the increment at the end of `stmtsp` or in
-    `contsp` (Verilator's while-lowering of `i++`)."""
-    stmts = [s for s in loop.get("stmtsp") or [] if isinstance(s, dict)]
-    cont = [s for s in loop.get("contsp") or [] if isinstance(s, dict)]
-    inc = [s for s in loop.get("incsp") or [] if isinstance(s, dict)]
+) -> tuple[dict[str, Any] | None, dict[str, Any], list[dict[str, Any]], dict[str, Any]] | None:
+    """`(init or None, LOOPTEST, body, step)` of a `for`.
+
+    The increment may be the last of `stmtsp`, or in `contsp`/`incsp`. The condition may be a
+    `LOOPTEST` in `stmtsp` (the linked tree) or `condp` (json-only). The init may be the first
+    statement of `stmtsp`, or in `precondsp`/`initsp`."""
+    stmts = _as_nodes(loop.get("stmtsp"))
+    leading = _assigned(stmts[0]) if stmts else None
+    init = (
+        stmts[0]
+        if leading is not None
+        else next(iter(_as_nodes(loop.get("precondsp")) or _as_nodes(loop.get("initsp"))), None)
+    )
+    if leading is not None:
+        stmts = stmts[1:]
+    elif len(_as_nodes(loop.get("precondsp")) or _as_nodes(loop.get("initsp"))) > 1:
+        return None
+    cont, inc = _as_nodes(loop.get("contsp")), _as_nodes(loop.get("incsp"))
     if cont and inc:
         return None
     step_stmts = cont or inc
-    if not stmts or stmts[0].get("type") != "LOOPTEST":
-        return None
+    if stmts and stmts[0].get("type") == "LOOPTEST":
+        test, body = stmts[0], stmts[1:]
+    else:
+        cond = _as_nodes(loop.get("condp"))
+        if len(cond) != 1:
+            return None
+        test, body = {"type": "LOOPTEST", "condp": cond}, stmts
     if step_stmts:
-        return (stmts[0], stmts[1:], step_stmts[0]) if len(step_stmts) == 1 else None
-    if len(stmts) < 2:
+        return (init, test, body, step_stmts[0]) if len(step_stmts) == 1 else None
+    if not body:
         return None
-    last = stmts[-1]
+    last = body[-1]
     if last.get("type") == "BEGIN":
-        inner = [s for s in last.get("stmtsp") or [] if isinstance(s, dict)]
+        inner = _as_nodes(last.get("stmtsp"))
         if len(inner) != 1:
             return None
         last = inner[0]
-    return stmts[0], stmts[1:-1], last
+    return init, test, body[:-1], last
 
 
 def _step_one(stmt: dict[str, Any], idx: str) -> bool:
-    """True if `stmt` is `i = i + 1` of the loop variable `idx`."""
+    """True if `stmt` is `i = i + 1` or `i++` of the loop variable `idx`."""
+    kind = stmt.get("type")
+    if kind == "STMTEXPR":
+        kids = _as_nodes(stmt.get("exprp")) or _as_nodes(stmt.get("stmtsp"))
+        return len(kids) == 1 and _step_one(kids[0], idx)
+    if kind in ("POSTINC", "PREINC", "INC"):
+        for key in ("lhsp", "fromp", "exprp"):
+            nodes = _as_nodes(stmt.get(key))
+            inner = _unwrap(nodes[0] if nodes else None)
+            if (
+                inner is not None
+                and inner.get("type") == "VARREF"
+                and str(inner.get("varp")) == idx
+            ):
+                return True
+        return False
     stepped = _assigned(stmt)
     if stepped is None or stepped[0] != idx:
         return False
@@ -2863,43 +2904,53 @@ class _Walk:
                 done = filled
                 i += 2
                 continue
+            if cur.get("type") == "LOOP":
+                filled = self._bit_fill(None, cur, done)
+                if filled is not None:
+                    done = filled
+                    i += 1
+                    continue
             done = self.stmt(cur, done)
             i += 1
         return done
 
     def _bit_fill(
-        self, init: dict[str, Any], loop: dict[str, Any], done: dict[str, int]
+        self, init: dict[str, Any] | None, loop: dict[str, Any], done: dict[str, int]
     ) -> dict[str, int] | None:
         """If this is `i = 0; for (i < N; i++) v[i] = ...`, mark v's bits 0..N-1 written (#69)."""
         if loop.get("type") != "LOOP":
             return None
-        start = _assigned(init)
         parts = _loop_fill_parts(loop)
-        if start is None or parts is None:
+        if parts is None:
             return None
-        test, body, last = parts
+        inside, test, body, last = parts
+        start_stmt = init if init is not None and _assigned(init) is not None else inside
+        start = _assigned(start_stmt) if start_stmt is not None else None
+        if start is None:
+            return None
         idx, c0 = start[0], _const(start[1])
         if c0 is None or not _step_one(last, idx):
             return None
-        cond = _unwrap(_only(test, "condp"))
-        if cond is None or str(cond.get("type")) not in {"LT", "LTE", "LTS", "LTES"}:
+        cond = _unwrap(_as_nodes(test.get("condp"))[0] if _as_nodes(test.get("condp")) else None)
+        kind = str(cond.get("type")) if cond is not None else ""
+        if cond is None or kind not in {"LT", "LTE", "LTS", "LTES", "GT", "GTE", "GTS", "GTES"}:
             return None
         left, right = _only(cond, "lhsp"), _only(cond, "rhsp")
+        if _index_is(right, idx) and not _index_is(left, idx):
+            left, right = right, left
+            kind = {"LT": "GT", "LTS": "GTS", "LTE": "GTE", "LTES": "GTES",
+                    "GT": "LT", "GTS": "LTS", "GTE": "LTE", "GTES": "LTES"}[kind]  # fmt: skip
         if not _index_is(left, idx):
             return None
         n = _const(right)
-        if n is None:
+        if n is None or kind not in {"LT", "LTS", "LTE", "LTES"}:
             return None
-        hi = n - 1 if str(cond.get("type")) in {"LT", "LTS"} else n
+        hi = n - 1 if kind in {"LT", "LTS"} else n
         if c0 > hi:
             return None
         assigns = [s for s in body if s.get("type") == "ASSIGN"]
         if not assigns and len(body) == 1 and body[0].get("type") == "BEGIN":
-            assigns = [
-                s
-                for s in body[0].get("stmtsp") or []
-                if isinstance(s, dict) and s.get("type") == "ASSIGN"
-            ]
+            assigns = [s for s in _as_nodes(body[0].get("stmtsp")) if s.get("type") == "ASSIGN"]
         if len(assigns) != 1:
             return None
         vec, bit = _bit_lhs(_only(assigns[0], "lhsp"))
@@ -2907,8 +2958,9 @@ class _Walk:
         if vec is None or vec.get("type") != "VARREF" or not _index_is(bit, idx):
             return None
         # Write the loop index first so `t[i] = ...` is not an early read of `i`.
-        after = self.stmt(init, done)
-        self.read(_only(test, "condp"), after)
+        after = self.stmt(start_stmt, done) if start_stmt is not None else done
+        for node in _as_nodes(test.get("condp")):
+            self.read(node, after)
         self.read(_only(assigns[0], "rhsp"), after)
         var = self.var(vec)
         addr = str(var["addr"])
@@ -2947,9 +2999,13 @@ class _Walk:
         if kind == "CASE":
             return self.case(node, done)
         if kind == "LOOP":  # the body may run any number of times, even zero
+            allowed = ("stmtsp", "contsp", "incsp", "precondsp", "initsp", "condp")
             for key, value in node.items():
-                if isinstance(value, list) and value and key not in ("stmtsp", "contsp", "incsp"):
+                if isinstance(value, list) and value and key not in allowed:
                     raise TreeError(f"a loop with an unexpected `{key}`")
+            for cond in _as_nodes(node.get("condp")):
+                self.read(cond, done)
+            self.block(_as_nodes(node.get("precondsp")) or _as_nodes(node.get("initsp")), done)
             self.block(node.get("stmtsp"), done)
             self.block(node.get("contsp"), done)
             self.block(node.get("incsp"), done)
@@ -2969,6 +3025,16 @@ class _Walk:
             if target not in self.jumps:
                 raise TreeError("a jump out of a block the walk is not in")
             self.jumps[target].append(done)
+            return done
+        if kind in ("POSTINC", "PREINC", "INC"):
+            kids = (
+                _as_nodes(node.get("lhsp"))
+                or _as_nodes(node.get("fromp"))
+                or _as_nodes(node.get("exprp"))
+            )
+            for kid in kids:
+                self.read(kid, done)
+                done = self.target(kid, done)
             return done
         if kind == "STMTEXPR":  # a call's output argument never counts as surely written
             self.read(node, done)

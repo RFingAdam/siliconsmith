@@ -3393,6 +3393,43 @@ def test_a_fill_loop_sel_of_one_bit_and_an_extended_index_are_written_after() ->
     assert et.early_read(tree, META, OURS) is None
 
 
+def test_a_fill_loop_json_only_shape_with_condp_and_incsp_is_written_after() -> None:
+    """json-only dumps `condp` as the test (a node, not a list) and `incsp` as `i++`."""
+    idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
+    bit = {"type": "SELBIT", "fromp": [w("(T)", "t", 5)], "bitp": [r("(IX)", "i", 5)]}
+    init = assign(w("(IX)", "i", 3), const("32'h0"))
+    loop = {
+        "type": "LOOP",
+        "condp": ar("GT", const("32'h8"), r("(IX)", "i", 4)),  # `8 > i`
+        "stmtsp": [assign(bit, r("(I)", "a", 5))],
+        "incsp": [{"type": "POSTINC", "lhsp": [w("(IX)", "i", 6)]}],
+    }
+    tree = module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t()))
+    assert et.early_read(tree, META, OURS) is None
+    loop["incsp"] = [
+        {"type": "POSTINC", "lhsp": [w("(IX)", "i", 6)]},
+        assign(w("(IX)", "i", 6), const("32'h2")),
+    ]
+    got = et.early_read(module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t())), META, OURS)
+    assert got is not None and got.name == "t"
+
+
+def test_a_fill_loop_may_hold_its_init_in_precondsp() -> None:
+    idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
+    bit = {"type": "SELBIT", "fromp": [w("(T)", "t", 5)], "bitp": [r("(IX)", "i", 5)]}
+    step = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))
+    loop = {
+        "type": "LOOP",
+        "precondsp": [assign(w("(IX)", "i", 3), const("32'h0"))],
+        "stmtsp": [
+            {"type": "LOOPTEST", "condp": [ar("LT", r("(IX)", "i", 4), const("32'h8"))]},
+            assign(bit, r("(I)", "a", 5)),
+            step,
+        ],
+    }
+    assert et.early_read(module(*TYPES, T, Y, A, S, idx, comb(loop, read_t())), META, OURS) is None
+
+
 def test_a_full_case_over_untyped_localparam_labels_is_full() -> None:
     """#69: a `case` without `default` whose labels are untyped localparams is still full."""
     labels = [
