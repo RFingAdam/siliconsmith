@@ -21,10 +21,11 @@ The referee stays 32 cycles when stage 1 already proved the induction step. A sh
 would weaken the independent check from reset; the cell-count budget is what gives arithmetic
 more time.
 
-Stage 1 runs `equiv_struct` after `equiv_make` and before it writes `equiv.il`, so one-hot
-state bits whose names ABC dropped can still pair by structure. Gold still recodes with the
-production `fsm` pass (the same encoding as the netlist). `equiv_make -encfile` is not used:
-gold and gate already share the recoded width, and an old-to-new encoding file would abort.
+Stage 1 pairs by name (`equiv_make`) only. `equiv_struct` stretched every check on YoWASP
+(the integration job could not finish) and still left a beginner `case` FSM as
+`unproven_points`. `equiv_make -encfile` is not used: gold recodes with the production `fsm`
+pass, so widths already match, and an old-to-new encoding file would abort. When pairing
+fails, the message says to run `run_tests` with `gl=True`.
 
 ## Idle / load protocol
 
@@ -51,7 +52,7 @@ to fill the seconds column.
 | `amfsm` | Amaranth FSM with an `Array` and a `Switch` | `equivalent`, or `time_limit` if the referee is deep |
 | `fifo4` | 4-entry FIFO | `equivalent` with the grown budget |
 | `myfor` | MyHDL `@always_comb` `for` loop (popcount) | `equivalent`; can be `time_limit` only under load |
-| `fsmoh` | beginner `case` FSM that `fsm` re-encodes | `equivalent` if `equiv_struct` pairs the bits; else `unproven_points` and the message says to run `run_tests` with `gl=True` |
+| `fsmoh` | beginner `case` FSM that `fsm` re-encodes | `unproven_points` (name pairing cannot match one-hot bits); the message says to run `run_tests` with `gl=True` |
 | `uarttx` | UART TX that shifts in a constant stop bit | `equivalent` or `unproven_points` (same gate-level-sim message) |
 
 `mul8`, `regfile` and `fifo4` must prove `equivalent` on an idle host. `fsmoh` must either

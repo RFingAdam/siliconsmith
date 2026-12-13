@@ -49,16 +49,15 @@ def test_equiv_budget_doc_names_every_fixture_and_the_idle_load_protocol() -> No
     assert "budget_s" in text and "deadline_s" in text
 
 
-def test_stage1_pairs_reencoded_fsm_bits_before_it_saves_the_model() -> None:
-    """equiv_struct runs after equiv_make and before the saved model, so unpaired one-hot
-    state bits get a structural match before induction and before the base case."""
+def test_stage1_does_not_use_encfile_or_equiv_struct() -> None:
+    """Gold recodes with production `fsm`, so an old-to-new encfile would abort. `equiv_struct`
+    stretched every check on YoWASP and still left one-hot FSMs unproven; the message says to
+    run gate-level simulation instead."""
     script = equiv_script.stage1("chip", "netlist.v", 5)
-    make = script.index("equiv_make gold gate equiv")
-    struct = script.index("equiv_struct")
-    save = script.index("write_rtlil equiv.il")
-    assert make < struct < save
+    assert "equiv_make gold gate equiv" in script
     assert "equiv_simple -seq 5" in script
-    assert "equiv_make -encfile" not in script  # gold recodes with synthesis; widths would clash
+    assert "equiv_make -encfile" not in script
+    assert "equiv_struct" not in script
 
 
 def test_budget_for_grows_an_8x8_multiply_sized_netlist() -> None:

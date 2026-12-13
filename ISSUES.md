@@ -184,7 +184,7 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 **Labels:** `track:digital` `milestone:M2` `synth`
 - [x] Fixtures `mul8`, `mulacc`, `xoradd`, `crc32`, `crc8sum`, `regfile`, `amfsm`, `fifo4`, `myfor`, `fsmoh`, `uarttx` with current verdict and budget (`docs/equiv-budget.md`). Idle-host and four-at-once load times need a Yosys image; this change records the budget formula and the idle/load protocol.
 - [x] Budget from cell count (`budget_for`: extra `min(180, cells/20)` seconds on the 120 s step, twice the 300 s deadline). The verdict names `budget_s` and `deadline_s`; `check_equivalence` prints them and `details.limits` holds `{per_step_s, total_s}`. The container timeout covers the grown 600 s deadline.
-- [x] Stage 1 runs `equiv_struct` after `equiv_make` so a re-encoded FSM can pair state bits by structure. `equiv_make -encfile` is not used (gold recodes with the production `fsm` pass; an old-to-new encoding file would abort).
+- [x] Stage 1 stays `equiv_make` by name. `equiv_struct` stretched every check on YoWASP and still left one-hot FSMs unproven; `equiv_make -encfile` is not used (gold recodes with the production `fsm` pass; an old-to-new encoding file would abort).
 - [ ] ~~A smaller referee depth when stage 1 already proved everything.~~ The independent check stays 32 cycles; shrinking it broke the one-shot/step-by-step fixture logs and weakened the referee. The cell-count budget is the time-limit fix.
 - [x] A beginner FSM that synthesis re-encodes: prove `equivalent` when pairing works; if still `unproven_points`, the message and the docs say to run gate-level simulation and why (Yosys's `fsm` pass, often to one-hot).
 - [ ] Soundness corpus 0 unsound and no new time limits: same as #67, driver only.

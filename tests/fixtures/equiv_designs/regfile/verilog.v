@@ -20,5 +20,5 @@ module regfile (
   always @* rd = mem[ra];
   assign uo_out = rd;
   assign uio_out = 8'd0; assign uio_oe = 8'd0;
-  wire _unused = &{1'b0, uio_in, ena, clk, rst_n};
+  wire _unused = &{1'b0, uio_in[7:4], ena};
 endmodule
