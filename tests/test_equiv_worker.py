@@ -3176,11 +3176,18 @@ def test_a_truncated_constant_out_of_bounds_warning_is_not_a_select() -> None:
     is x in a simulator."""
     truncated = "Warning: Integer constant is truncated (out of bounds).\n"
     assert equiv._yosys_outside(truncated) is None
+    shift = "Warning: Shift amount is out of bounds.\n"
+    assert equiv._yosys_outside(shift) is None
     memory = "mem.v:4: Warning: Memory \\ram index 16 is out of bounds.\n"
     got = equiv._yosys_outside(memory)
     assert got is not None and "selects outside the range" in got
     array = "a.v:2: Warning: array access out of bounds on signal \\q.\n"
     assert equiv._yosys_outside(array) is not None
+    select = (
+        "core.v:9: Warning: Range select out of bounds on signal \\v: "
+        "Setting result bit to undef.\n"
+    )
+    assert equiv._yosys_outside(select) is not None
 
 
 def test_a_yosys_crash_on_an_inlined_function_is_not_proven(
