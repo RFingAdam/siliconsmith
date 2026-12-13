@@ -125,6 +125,8 @@ def test_dockerfile_checks_the_pdk_tarball_hashes() -> None:
 def test_dockerfile_and_lock_cover_arm64() -> None:
     dockerfile = (REPO_ROOT / "docker" / "Dockerfile").read_text()
     assert "linux/arm64" in dockerfile
+    assert "ARG TARGETARCH" in dockerfile
+    assert "python3-dev" in dockerfile
     lock_help = (REPO_ROOT / "docker" / "requirements.in").read_text()
     assert "aarch64-manylinux_2_39" in lock_help
 

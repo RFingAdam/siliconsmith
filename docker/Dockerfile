@@ -73,13 +73,20 @@ FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d150
 # from the live archive, and they stay. Everything else comes from the snapshot, so rebuilding
 # later gives the same packages apart from those three.
 ARG APT_SNAPSHOT
+# TARGETARCH is linux/amd64 or linux/arm64 under buildx; fall back to uname for a plain build.
+ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
+# cocotb 2.1.0 publishes no manylinux aarch64 wheel, so arm64 builds it from the hashed sdist
+# and needs Python.h (python3-dev). amd64 uses the wheel and does not install the headers.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates \
  && apt-get update --snapshot "${APT_SNAPSHOT}" \
+ && extra="" \
+ && arch="${TARGETARCH:-$(uname -m)}" \
+ && case "$arch" in arm64|aarch64) extra="python3-dev" ;; esac \
  && apt-get install -y --no-install-recommends \
       iverilog=12.0-2build2 python3 python3-venv libpython3.12t64 \
-      g++ make perl ccache zlib1g-dev \
+      g++ make perl ccache zlib1g-dev ${extra} \
  && rm -rf /var/lib/apt/lists/*
 
 # Verilator: the commands, its data files and its pkg-config file. The debug builds

@@ -194,7 +194,7 @@ virtual environment, and either activate it before you start the agent or put th
 ### 2. Pull the toolchain image
 
 ```sh
-docker pull ghcr.io/rfingadam/siliconsmith-toolchain:ctx-be4d3b24d5ca
+docker pull ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2fffb565b54a
 ```
 
 It is about 258 MB to download. The server never pulls the image by itself. If the image is
@@ -371,7 +371,7 @@ Siliconsmith is built to tell you what has been checked and what has not.
 Every simulator and chip tool runs inside one Docker image. It has no network access when
 Siliconsmith runs it.
 
-    ghcr.io/rfingadam/siliconsmith-toolchain:ctx-be4d3b24d5ca
+    ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2fffb565b54a
 
 Size (linux/amd64): about 816 MB unpacked, and about 258 MB to download. The same tag is also
 published for linux/arm64; Docker pulls the architecture that matches the machine.
@@ -400,7 +400,7 @@ different image, set `SILICONSMITH_IMAGE` for the server, and pass the same name
 `siliconsmith status --image`, because the image is part of what makes a result stale.
 
 To build it yourself instead:
-`docker build -t ghcr.io/rfingadam/siliconsmith-toolchain:ctx-be4d3b24d5ca docker/`
+`docker build -t ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2fffb565b54a docker/`
 (add `--platform linux/arm64` on an ARM machine).
 
 Corresponding source for the GPL/LGPL programs in the image is listed in
