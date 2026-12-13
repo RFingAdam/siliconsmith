@@ -959,10 +959,39 @@ class _Ranges:
             if left is None or right is None:
                 return None
             a, b = self._leaf(left), self._leaf(right)
-            if a is None or b is None or a.lo != a.hi or b.lo != b.hi:
+            if a is None or b is None or a.lo < 0 or b.lo < 0:
                 return None
-            xor_v = a.lo ^ b.lo
-            return _Val(xor_v, xor_v, max(a.width, b.width), False, xor_v >= 0)
+            if (a.hi - a.lo + 1) > 256 or (b.hi - b.lo + 1) > 256:
+                return None
+            xors = [x ^ y for x in range(a.lo, a.hi + 1) for y in range(b.lo, b.hi + 1)]
+            lo, hi = min(xors), max(xors)
+            return _Val(lo, hi, max(a.width, b.width), False, lo >= 0)
+        if kind in ("SHIFTL", "SHIFTR"):  # a non-negative shift, at the left's width (#69)
+            left, right = _only(node, "lhsp"), _only(node, "rhsp")
+            if left is None or right is None:
+                return None
+            a, b = self._leaf(left), self._leaf(right)
+            if (
+                a is None
+                or b is None
+                or b.lo != b.hi
+                or a.lo < 0
+                or b.lo < 0
+                or b.lo > _MAX_SHIFT
+                or a.width < 1
+            ):
+                return None
+            amount = b.lo
+            mask = (1 << a.width) - 1
+            if kind == "SHIFTL":
+                if a.hi << amount > mask and a.lo != a.hi:
+                    return None  # a wrapping range is not a covering interval
+                lo, hi = (a.lo << amount) & mask, (a.hi << amount) & mask
+            else:
+                lo, hi = a.lo >> amount, a.hi >> amount
+            if lo > hi:
+                return None
+            return _Val(lo, hi, a.width, False, True)
         return None
 
     def value(self, node: dict[str, Any]) -> _Val | None:

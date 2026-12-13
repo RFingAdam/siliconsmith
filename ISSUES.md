@@ -191,30 +191,30 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ### Follow-up [#69](https://github.com/RFingAdam/siliconsmith/issues/69): accept more legal code
 **Labels:** `track:digital` `milestone:M2` `synth`
 **Text and tree rules**
-- [x] A loop that fills a vector bit by bit, followed by a read after the loop.
-- [x] A full `case` without `default` over untyped localparam labels is seen as full.
-- [x] A positional port connection to an element of a wire array can be placed.
+- [x] A loop that fills a vector bit by bit, followed by a read after the loop (`fillvec`; neighbour `fillvecx`).
+- [x] A full `case` without `default` over untyped localparam labels is seen as full (`caselp`; neighbour `caselpx`).
+- [x] A positional port connection to an element of a wire array can be placed (`posarr`; neighbour `posarrx`).
 - [x] A dead call inside an always block is skipped (`deadalw`; neighbour `deadasn` stays refused).
-- [x] `for (bit [3:0] i ...)` (`forbit`).
+- [x] `for (bit [3:0] i ...)` (`forbit`; neighbour `bitreg`).
 **Generate conditions and constant selects**
 - [x] The design's own `clog2()` in a generate `if` (`cloggen`).
 - [x] A `/` or `%` by a localparam in a generate condition (`lpdiv`; neighbour `lpdivx`).
 - [ ] ~~A constant select outside the range, in an arm that a constant condition never selects.~~ Yosys still works that index out (`_yosys_outside`); the advice stays `if`.
 **Constant calls the range proof cannot bound**
-- [x] An index with a `$bits` bound, a loop step other than 1, a shift, `^` or a covering interval (`_Ranges`).
-- [x] A nested call, an integer (signed) argument, or a parameter with several values as an argument: pair by instance path; function inputs count as constants only when some call passes constants.
+- [x] An index with a `$bits` bound, a loop step other than 1, a shift, `^` or a covering interval (`idxok` / `idxout`, `idxxor` / `idxxorx`, `idxsh` / `idxshx`).
+- [x] A nested call, an integer (signed) argument, or a parameter with several values as an argument: pair by instance path (`nestok`; neighbour `nestout`). Function inputs count as constants only when some call passes constants (`sigsum`; neighbour `sigsumx`).
 - [ ] ~~A `while` loop, or a fill literal `'1`/`'0`.~~ The range proof still cannot bound them.
 - [ ] ~~A size cast `3'(N)` whose operand already passes.~~ CASTPARSE is still a real conversion (`integer'(R)` would slip through if size casts were skipped). Workaround remains `N[2:0]`.
-- [x] An indexed part-select `k[0 +: 2]` (`SELPLUS`). A C-style unpacked dimension and a string-valued parameter stay fail-closed (no reliable width).
+- [x] An indexed part-select `k[0 +: 2]` (`selplus`; neighbour `selplusx`). A C-style unpacked dimension and a string-valued parameter stay fail-closed (no reliable width).
 **Real and hierarchical arguments; system functions**
 - [ ] ~~A real or hierarchical name as an argument refuses only a call whose result can steer a constant.~~ A real in a signal-level call is still x in a simulator (`xs5`); narrowing to generate/parameter steering would accept those. Keep refusing any call.
 - [x] `$countones` and `$countbits` only as a parameter value, a generate condition, or mixed with a signed operand (`popok` / `popsgn`).
 **Function-local localparams**
 - [ ] ~~A computed localparam in an uncalled function is skipped.~~ Verilator's pre-V3Param tree of a constant-range call (`wire [h(3):0] w`) holds the FUNC and no FUNCREF, so skipping would miss `localparam M = 1 << 32` (round 23).
-- [x] Simple constants `-1` and `2 ** 4` (`locneg`, `locpow`).
+- [x] Simple constants `-1` and `2 ** 4` (`locneg`, `locpow`; neighbour `flocshift`).
 - [ ] ~~A computed local inside an unnamed `begin` block, or a feature-switched module whose function has a computed local.~~ Icarus and Verilator still name the block differently, so the values cannot be paired.
 **Narrow arguments and widths**
-- [x] `narrow_argument` counts a function's own inputs as constants only when some call passes constant arguments, and pairs values by instance path.
+- [x] `narrow_argument` counts a function's own inputs as constants only when some call passes constant arguments (`sigsum`; neighbour `sigsumx`), and pairs values by instance path (`multiw`).
 - [ ] ~~A size cast whose operand passes is accepted (`f(4'(A + 4'd1))`).~~ Working the cast out hid `t'(LAST)` as its operand; keep the fail-closed unknown-node treatment. A negative narrow signed constant that can carry stays refused.
 - [ ] ~~A generate loop that starts from a sized localparam narrower than 32 bits.~~ Yosys 0.62 still makes the genvar that wide; the dump does not name the loop-header genvar width.
 - [ ] ~~An untyped generate-loop localparam that shifts a genvar (`localparam LO = i << 2;`).~~ Icarus still makes it narrower; the message still suggests `i * 4`.
