@@ -191,7 +191,7 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ### Follow-up [#69](https://github.com/RFingAdam/siliconsmith/issues/69): accept more legal code
 **Labels:** `track:digital` `milestone:M2` `synth`
 **Text and tree rules**
-- [x] A loop that fills a vector bit by bit, followed by a read after the loop (`fillvec`; neighbour `fillvecx`).
+- [x] A loop that fills a vector bit by bit, followed by a read after the loop (`fillvec`; neighbour `fillvecx`, a unit test: Yosys NODRIVER stops the incomplete fill before the guard).
 - [x] A full `case` without `default` over untyped localparam labels is seen as full (`caselp`; neighbour `caselpx`).
 - [x] A positional port connection to an element of a wire array can be placed (`posarr`; neighbour `posarrx`).
 - [x] A dead call inside an always block is skipped (`deadalw`; neighbour `deadasn` stays refused).

@@ -490,7 +490,6 @@ RTL_SEEDS = [
     ("lpdivx", "verilog", "not_proven", "guard_sim_synth_differ"),
     ("deadasn", "verilog", "not_proven", "guard_sim_synth_differ"),
     ("deadfnx", "verilog", "not_proven", "guard_sim_synth_differ"),
-    ("fillvecx", "verilog", "not_proven", "guard_sim_synth_differ"),
     ("caselpx", "verilog", "not_proven", "guard_sim_synth_differ"),
     ("posarrx", "verilog", "not_proven", "guard_sim_synth_differ"),
     ("idxout", "verilog", "not_proven", "guard_sim_synth_differ"),
@@ -1024,8 +1023,7 @@ REFUSAL_ADVICE = {
     # Called, so both tools list M; they disagree on 1<<32 (Icarus 2**32, Verilator 0).
     "deadfnx": "(deadfnx.v, line 11) gives the parameter `M` the value 4294967296 in a simulator "
     "(Icarus) but 0 in Verilator's elaboration",
-    "fillvecx": "reads a signal before it writes it",
-    "caselpx": "reads a signal before it writes it",
+    "caselpx": "before it writes it",
     "posarrx": "cannot place a block that Yosys keeps",
     "idxout": "Compute it in a localparam first",
     "idxxorx": "Compute it in a localparam first",

@@ -8,10 +8,9 @@ module fillvec (
     output wire [7:0] uio_out, output wire [7:0] uio_oe, input  wire ena,
     input  wire clk, input  wire rst_n);
   logic [7:0] t, y;
-  integer i;
   /* verilator lint_off WIDTHTRUNC */
   always @(*) begin
-    for (i = 0; i < 8; i = i + 1) t[i] = ui_in[i];
+    for (int i = 0; i < 8; i++) t[i] = ui_in[i];
     y = t;
   end
   /* verilator lint_on WIDTHTRUNC */

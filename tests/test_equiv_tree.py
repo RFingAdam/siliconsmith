@@ -3325,32 +3325,72 @@ def test_a_localparam_divisor_in_a_generate_condition_is_fine() -> None:
     assert et.x_condition(module(zero, gen_if(cond)), META, OURS) is not None
 
 
+def _fill_loop(
+    body: dict[str, Any], step: dict[str, Any], **loop_more: Any
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """`i = 0` and a LOOP of `i < 8` whose increment is `step` (stmtsp last, or `contsp`)."""
+    init = assign(w("(IX)", "i", 3), const("32'h0"))
+    test = {"type": "LOOPTEST", "condp": [ar("LT", r("(IX)", "i", 4), const("32'h8"))]}
+    stmts = [test, body] if "contsp" in loop_more or "incsp" in loop_more else [test, body, step]
+    return init, {"type": "LOOP", "stmtsp": stmts, **loop_more}
+
+
 def test_a_loop_that_fills_a_vector_bit_by_bit_is_written_after() -> None:
     """#69: `for (i = 0; i < 8; i++) t[i] = ...;` then a read of `t` is fine."""
     idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
-    init = assign(w("(IX)", "i", 3), const("32'h0"))
-    test = {"type": "LOOPTEST", "condp": [ar("LT", r("(IX)", "i", 4), const("32'h8"))]}
     bit = {"type": "SELBIT", "fromp": [w("(T)", "t", 5)], "bitp": [r("(IX)", "i", 5)]}
     body = assign(bit, r("(I)", "a", 5))
     step = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))
-    loop = {"type": "LOOP", "stmtsp": [test, body, step]}
+    init, loop = _fill_loop(body, step)
     tree = module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t()))
     assert et.early_read(tree, META, OURS) is None
     short = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h2")))
+    _, short_loop = _fill_loop(body, short)
     got = et.early_read(
-        module(
-            *TYPES,
-            T,
-            Y,
-            A,
-            S,
-            idx,
-            comb(init, {"type": "LOOP", "stmtsp": [test, body, short]}, read_t()),
-        ),
-        META,
-        OURS,
+        module(*TYPES, T, Y, A, S, idx, comb(init, short_loop, read_t())), META, OURS
     )
     assert got is not None and got.name == "t"
+
+
+@pytest.mark.parametrize(
+    "loop_more",
+    [
+        {"contsp": [assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))]},
+        {"incsp": [assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))]},
+    ],
+)
+def test_a_fill_loop_increment_may_live_in_contsp_or_incsp(loop_more: dict[str, Any]) -> None:
+    """Verilator's while-lowering of `i++` keeps the increment in `contsp` or `incsp`, not as
+    the last statement of `stmtsp`."""
+    idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
+    bit = {"type": "SELBIT", "fromp": [w("(T)", "t", 5)], "bitp": [r("(IX)", "i", 5)]}
+    step = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))
+    init, loop = _fill_loop(assign(bit, r("(I)", "a", 5)), step, **loop_more)
+    tree = module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t()))
+    assert et.early_read(tree, META, OURS) is None
+    short = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h2")))
+    key = "contsp" if "contsp" in loop_more else "incsp"
+    _, bad = _fill_loop(assign(bit, r("(I)", "a", 5)), short, **{key: [short]})
+    got = et.early_read(module(*TYPES, T, Y, A, S, idx, comb(init, bad, read_t())), META, OURS)
+    assert got is not None and got.name == "t"
+
+
+def test_a_fill_loop_sel_of_one_bit_and_an_extended_index_are_written_after() -> None:
+    """json-only trees use SEL of width 1, and wrap the index in EXTEND / a truncation AND."""
+    idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
+    index = {
+        "type": "AND",
+        "lhsp": [{"type": "EXTEND", "lhsp": [r("(IX)", "i", 5)]}],
+        "rhsp": [const("32'h7")],
+    }
+    bit = {"type": "SEL", "fromp": [w("(T)", "t", 5)], "lsbp": [index], "widthConst": 1}
+    step = assign(
+        w("(IX)", "i", 6),
+        ar("ADD", r("(IX)", "i", 6), {"type": "EXTEND", "lhsp": [const("32'h1")]}),
+    )
+    init, loop = _fill_loop(assign(bit, r("(I)", "a", 5)), step)
+    tree = module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t()))
+    assert et.early_read(tree, META, OURS) is None
 
 
 def test_a_full_case_over_untyped_localparam_labels_is_full() -> None:

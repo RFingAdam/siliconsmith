@@ -2588,6 +2588,8 @@ def uncompared_local(
 ALL = -1  # every bit of a variable (a Python int with every bit set)
 _CONST_VALUE = re.compile(r"^(\d+)'s?([bodh])([0-9a-fA-F_]+)$")
 _BASES = {"b": 2, "o": 8, "d": 10, "h": 16}
+# Width/sign wrappers Verilator puts around a CONST or VARREF (`32'(i)`, `$unsigned(i)`).
+_WIDTH_WRAP = frozenset({"EXTEND", "EXTENDS", "SIGNED", "UNSIGNED", "CAST", "CASTPARSE"})
 _LEVEL = frozenset({"CHANGED", "COMBO"})
 _EDGE = frozenset({"POS", "NEG", "BOTH"})
 _SKIPPED_KEYWORDS = frozenset({"cont_assign", "always_ff", "always_latch"})
@@ -2606,14 +2608,96 @@ class EarlyRead:
     sentence: str
 
 
+def _unwrap(node: dict[str, Any] | None) -> dict[str, Any] | None:
+    """`node`, or the expression inside a width/sign wrapper Verilator inserted around it."""
+    for _ in range(8):
+        if node is None or node.get("type") not in _WIDTH_WRAP:
+            return node
+        inner = _only(node, "lhsp") or _only(node, "fromp") or _only(node, "exprp")
+        if inner is None:
+            return node
+        node = inner
+    return node
+
+
 def _const(node: dict[str, Any] | None) -> int | None:
-    """The value of a CONST node without x or z bits, else None."""
+    """The value of a CONST node (or a width-extend of one) without x or z bits, else None."""
+    node = _unwrap(node)
     if node is None or node.get("type") != "CONST":
         return None
     match = _CONST_VALUE.match(str(node.get("name", "")))
     if match is None:
         return None
     return int(match.group(3).replace("_", ""), _BASES[match.group(2)])
+
+
+def _index_is(node: dict[str, Any] | None, idx: str) -> bool:
+    """True if `node` is a read of the loop variable `idx` (a truncation mask around it too)."""
+    node = _unwrap(node)
+    if node is None:
+        return False
+    if node.get("type") == "VARREF":
+        return str(node.get("varp")) == idx
+    if node.get("type") != "AND":
+        return False
+    left, right = _only(node, "lhsp"), _only(node, "rhsp")
+    if left is None or right is None:
+        return False
+    if _const(left) is not None:
+        return _index_is(right, idx)
+    if _const(right) is not None:
+        return _index_is(left, idx)
+    return False
+
+
+def _bit_lhs(lhs: dict[str, Any] | None) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """`(vector, index)` of `v[i]` as SELBIT or as SEL of one bit; else `(None, None)`."""
+    if lhs is None:
+        return None, None
+    kind = lhs.get("type")
+    if kind == "SELBIT":
+        return _only(lhs, "fromp"), _only(lhs, "bitp")
+    if kind == "SEL" and lhs.get("widthConst") == 1:
+        return _only(lhs, "fromp"), _only(lhs, "lsbp")
+    return None, None
+
+
+def _loop_fill_parts(
+    loop: dict[str, Any],
+) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any]] | None:
+    """`(LOOPTEST, body, step)` of a `for`, with the increment at the end of `stmtsp` or in
+    `contsp` (Verilator's while-lowering of `i++`)."""
+    stmts = [s for s in loop.get("stmtsp") or [] if isinstance(s, dict)]
+    cont = [s for s in loop.get("contsp") or [] if isinstance(s, dict)]
+    inc = [s for s in loop.get("incsp") or [] if isinstance(s, dict)]
+    if cont and inc:
+        return None
+    step_stmts = cont or inc
+    if not stmts or stmts[0].get("type") != "LOOPTEST":
+        return None
+    if step_stmts:
+        return (stmts[0], stmts[1:], step_stmts[0]) if len(step_stmts) == 1 else None
+    if len(stmts) < 2:
+        return None
+    last = stmts[-1]
+    if last.get("type") == "BEGIN":
+        inner = [s for s in last.get("stmtsp") or [] if isinstance(s, dict)]
+        if len(inner) != 1:
+            return None
+        last = inner[0]
+    return stmts[0], stmts[1:-1], last
+
+
+def _step_one(stmt: dict[str, Any], idx: str) -> bool:
+    """True if `stmt` is `i = i + 1` of the loop variable `idx`."""
+    stepped = _assigned(stmt)
+    if stepped is None or stepped[0] != idx:
+        return False
+    rhs = _unwrap(stepped[1])
+    if rhs is None or rhs.get("type") != "ADD":
+        return False
+    left, right = _only(rhs, "lhsp"), _only(rhs, "rhsp")
+    return _const(right) == 1 or _const(left) == 1
 
 
 def _only(node: dict[str, Any], key: str) -> dict[str, Any] | None:
@@ -2790,26 +2874,18 @@ class _Walk:
         if loop.get("type") != "LOOP":
             return None
         start = _assigned(init)
-        stmts = [s for s in loop.get("stmtsp") or [] if isinstance(s, dict)]
-        if start is None or len(stmts) < 2:
+        parts = _loop_fill_parts(loop)
+        if start is None or parts is None:
             return None
-        test, body, last = stmts[0], stmts[1:-1], stmts[-1]
-        if test.get("type") != "LOOPTEST":
+        test, body, last = parts
+        idx, c0 = start[0], _const(start[1])
+        if c0 is None or not _step_one(last, idx):
             return None
-        idx = start[0]
-        c0 = _const(start[1])
-        stepped = _assigned(last)
-        step_ok = False
-        if stepped is not None and stepped[0] == idx and stepped[1].get("type") == "ADD":
-            left, right = _only(stepped[1], "lhsp"), _only(stepped[1], "rhsp")
-            step_ok = _const(right) == 1 or _const(left) == 1
-        if c0 is None or not step_ok:
-            return None
-        cond = _only(test, "condp")
+        cond = _unwrap(_only(test, "condp"))
         if cond is None or str(cond.get("type")) not in {"LT", "LTE", "LTS", "LTES"}:
             return None
         left, right = _only(cond, "lhsp"), _only(cond, "rhsp")
-        if left is None or left.get("type") != "VARREF" or str(left.get("varp")) != idx:
+        if not _index_is(left, idx):
             return None
         n = _const(right)
         if n is None:
@@ -2826,17 +2902,9 @@ class _Walk:
             ]
         if len(assigns) != 1:
             return None
-        lhs = _only(assigns[0], "lhsp")
-        if lhs is None or lhs.get("type") != "SELBIT":
-            return None
-        vec, bit = _only(lhs, "fromp"), _only(lhs, "bitp")
-        if (
-            vec is None
-            or vec.get("type") != "VARREF"
-            or bit is None
-            or bit.get("type") != "VARREF"
-            or str(bit.get("varp")) != idx
-        ):
+        vec, bit = _bit_lhs(_only(assigns[0], "lhsp"))
+        vec = _unwrap(vec)
+        if vec is None or vec.get("type") != "VARREF" or not _index_is(bit, idx):
             return None
         # Write the loop index first so `t[i] = ...` is not an early read of `i`.
         after = self.stmt(init, done)
@@ -2880,10 +2948,11 @@ class _Walk:
             return self.case(node, done)
         if kind == "LOOP":  # the body may run any number of times, even zero
             for key, value in node.items():
-                if isinstance(value, list) and value and key not in ("stmtsp", "contsp"):
+                if isinstance(value, list) and value and key not in ("stmtsp", "contsp", "incsp"):
                     raise TreeError(f"a loop with an unexpected `{key}`")
             self.block(node.get("stmtsp"), done)
             self.block(node.get("contsp"), done)
+            self.block(node.get("incsp"), done)
             return done
         if kind == "LOOPTEST":
             self.read(_only(node, "condp"), done)
