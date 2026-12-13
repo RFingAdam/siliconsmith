@@ -4,10 +4,11 @@
 """Run one worker verb in a fresh, locked-down Docker container (PLAN.md section 5.1).
 
 Every call is one `docker run` with a fixed argument list (a Python list, never a shell string).
-The request goes in on stdin, and the worker writes one result file at a path the host chose
-under the project's `build/` folder. Anything that comes back is untrusted: the result file is
-read with a size cap and without following symlinks, and stdout and stderr are only kept as
-short tails for error messages, never parsed.
+Attached calls feed the request on stdin. Detached long runs (M2-5) write the request JSON
+under `build/` and pass that path as a second worker argument. The worker writes one result
+file at a path the host chose under the project's `build/` folder. Anything that comes back is
+untrusted: the result file is read with a size cap and without following symlinks, and stdout
+and stderr are only kept as short tails for error messages, never parsed.
 """
 
 from __future__ import annotations
@@ -28,8 +29,8 @@ from typing import IO, Any
 
 from mcp.server.mcpserver.exceptions import ToolError
 
-from siliconsmith.paths import FileTooLargeError, MissingFileError, safe_read
-from siliconsmith.runners.base import WorkerOutcome
+from siliconsmith.paths import FileTooLargeError, MissingFileError, atomic_write, safe_read
+from siliconsmith.runners.base import ContainerState, WorkerOutcome
 from siliconsmith.runners.worker_cache import ensure_worker_cache
 
 DEFAULT_IMAGE = "ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2404f27c9c16"
@@ -84,6 +85,17 @@ def check_mount_path(path: str, what: str = "path") -> str:
     return path
 
 
+def check_request_path(path: str) -> str:
+    """Refuse a container request path that would change `--mount` or escape `/work/build`."""
+    if not path.startswith("/work/build/.ss/") or not path.endswith("/request.json"):
+        raise ValueError(f"request path {path!r} must be /work/build/.ss/<id>/request.json")
+    if any(char in path for char in _FORBIDDEN_PATH_CHARS) or "\x00" in path:
+        raise ValueError(f"request path {path!r} contains a character Docker cannot carry safely")
+    if ".." in path.split("/"):
+        raise ValueError(f"request path {path!r} contains '..'")
+    return path
+
+
 def build_argv(
     *,
     container_name: str,
@@ -94,12 +106,20 @@ def build_argv(
     worker_cache: Path,
     user: tuple[int, int] | None,
     docker: str = "docker",
+    detached: bool = False,
+    request_path: str | None = None,
 ) -> list[str]:
-    """The exact `docker run` command line for one worker call."""
+    """The exact `docker run` command line for one worker call.
+
+    Attached calls (the default) use `-i --rm` and feed the request on stdin. Detached calls
+    (M2-5) use `-d` without `--rm`, and pass a request file path as a second worker argument.
+    """
     project = check_mount_path(str(project_dir), "project path")
     cache = check_mount_path(str(worker_cache), "worker cache path")
     argv = [
-        docker, "run", "-i", "--rm", "--init",
+        docker, "run",
+        *(["-d"] if detached else ["-i", "--rm"]),
+        "--init",
         "--name", container_name,
         "--pull", "never",
         "--network", "none",
@@ -132,6 +152,8 @@ def build_argv(
     argv += ["--mount", f"type=bind,src={project}/build,dst=/work/build"]
     argv += ["--mount", f"type=bind,src={cache},dst=/opt/ss,readonly"]
     argv += [image, "python", "-m", "siliconsmith.worker", verb]
+    if request_path is not None:
+        argv.append(check_request_path(request_path))
     return argv
 
 
@@ -494,6 +516,88 @@ class DockerRunner:
             timed_out=timed_out,
         )
 
+    def start_detached(
+        self,
+        verb: str,
+        request: Mapping[str, Any],
+        *,
+        project_dir: Path,
+        job_id: str,
+        timeout_s: float,
+    ) -> None:
+        """Start one worker container with `docker run -d` and return without waiting.
+
+        The request is written to `build/.ss/<job_id>/request.json` (host-side) because a
+        detached `docker run` does not keep stdin. The worker reads that file. `--rm` is
+        omitted so `inspect_container` still works after the process exits.
+        """
+        del timeout_s  # the host enforces the deadline on status/wait/cancel
+        project_dir = Path(os.path.abspath(project_dir))
+        check_mount_path(str(project_dir), "project path")
+        rootless = self.is_rootless()
+        if not rootless and os.getuid() == 0:
+            raise ToolchainError(
+                "Siliconsmith is running as root with a rootful Docker daemon, which would let "
+                "container code leave root-owned files in your project; run it as a normal "
+                "user, or use rootless Docker"
+            )
+        self._ensure_image()
+        build = prepare_build_dir(project_dir)
+        make_run_dir(build, job_id)
+        name = f"ss-job-{job_id}"
+        run_dir = f"/work/build/.ss/{job_id}"
+        request_rel = f"build/.ss/{job_id}/request.json"
+        payload = json.dumps(
+            {**request, "run_dir": run_dir, "result_path": f"{run_dir}/result.json"}
+        ).encode()
+        atomic_write(project_dir, request_rel, payload, allow_hidden=True)
+        argv = build_argv(
+            container_name=name,
+            image=self.image,
+            verb=verb,
+            project_dir=project_dir,
+            readonly_entries=readonly_entries(project_dir),
+            worker_cache=self.worker_cache(),
+            user=None if rootless else (os.getuid(), os.getgid()),
+            docker=self.docker,
+            detached=True,
+            request_path=f"{run_dir}/request.json",
+        )
+        self.last_container = name
+        proc = self._docker(*argv[1:], timeout=30)
+        if proc.returncode != 0:
+            raise ToolchainError(
+                f"could not start container {name}: "
+                f"{_first_line(proc.stderr) or 'docker run -d failed'}"
+            )
+
+    def inspect_container(self, name: str) -> ContainerState:
+        proc = self._docker("inspect", "--format", "{{json .State}}", name, timeout=30)
+        if proc.returncode != 0:
+            return ContainerState(exists=False, running=False, exit_code=None, status="missing")
+        try:
+            state = json.loads(proc.stdout)
+        except ValueError:
+            return ContainerState(exists=False, running=False, exit_code=None, status="missing")
+        if not isinstance(state, dict):
+            return ContainerState(exists=False, running=False, exit_code=None, status="missing")
+        running = bool(state.get("Running"))
+        exit_code = state.get("ExitCode")
+        if not isinstance(exit_code, int):
+            exit_code = None
+        status = state.get("Status")
+        shown = (
+            status if isinstance(status, str) and status else ("running" if running else "exited")
+        )
+        return ContainerState(exists=True, running=running, exit_code=exit_code, status=shown)
+
+    def kill_container(self, name: str) -> None:
+        self._kill(name)
+
+    def remove_container(self, name: str) -> None:
+        with contextlib.suppress(ToolchainError, OSError):
+            self._docker("rm", "-f", name, timeout=30)
+
     def _kill(self, name: str) -> None:
         with contextlib.suppress(ToolchainError, OSError):
             self._docker("kill", name, timeout=30)
@@ -551,6 +655,7 @@ __all__ = [
     "UnsafeProjectError",
     "build_argv",
     "check_mount_path",
+    "check_request_path",
     "image_name",
     "parse_rootless",
     "pull_hint",

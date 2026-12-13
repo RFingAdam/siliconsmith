@@ -304,7 +304,12 @@ Acceptance criteria are finalized in the milestone's plan-mode pass.
 **Key constraints**
 - Plain tool-level job handles (start, status, wait, cancel), not MCP Tasks. A detached container per run; job state kept under `build/` so status survives a server restart.
 - MCP progress notifications while waiting. Client limits to design for: Codex has a per-server tool timeout (`tool_timeout_sec`); Claude Code aborts a stdio call after 30 minutes without progress and moves calls longer than 2 minutes to the background.
-Acceptance criteria are finalized in the milestone's plan-mode pass.
+**Acceptance criteria**
+- [x] `job_status`, `job_wait` and `job_cancel` MCP tools exist. Long runs are started through the job API (`start_job`; `run_layout` in M2-1 will use it) which returns a handle immediately without waiting for the container. *Proof:* `tests/test_jobs.py`, `tests/test_job_tools.py`.
+- [x] A detached container per run with the same hardened flags as PLAN.md section 5.1 (`-d` instead of `-i --rm`). Job state is `build/.ss/jobs/<id>/job.json` so status survives a server restart. *Proof:* `test_detached_argv_keeps_the_sandbox_and_drops_attached_flags`, `test_status_survives_a_server_restart`, integration `test_status_after_a_new_runner_instance`.
+- [x] `job_wait` sends MCP progress notifications (increasing values) while waiting. Default wait cap 60 s (max 1500 s) so Codex `tool_timeout_sec` (1800 s) and Claude Code's 2-minute backgrounding are not hit; the result says to call `job_wait` again if still running. Progress interval 15 s, well under Claude Code's 30-minute abort. *Proof:* `test_wait_reports_increasing_progress_then_returns_running`, `test_mcp_wait_sends_progress`.
+- [x] `job_cancel` kills the named container (`docker kill`) and records `cancelled`. The container name is always `ss-job-<32-hex-id>`, never an arbitrary name from a container-writable file. *Proof:* `test_cancel_kills_the_named_container`, `test_container_name_in_the_file_is_ignored`, integration `test_cancel_kills_a_live_container`.
+- [x] Unknown, malformed or path-traversal job ids raise `ToolError`. Overdue jobs are killed on the next status/wait. *Proof:* `test_unknown_or_unsafe_job_id_is_a_tool_error`, `test_deadline_kills_an_overdue_job`.
 
 ---
 
