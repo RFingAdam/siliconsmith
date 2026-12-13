@@ -59,7 +59,7 @@ async def test_list_prompts_and_resources_cover_every_document(tmp_path: Path) -
     assert {r.name for r in resources} == names
     assert {str(r.uri) for r in resources} == {skill_uri(n) for n in names}
     for resource in resources:
-            assert resource.mime_type == "text/markdown"
+        assert resource.mime_type == "text/markdown"
 
 
 async def test_prompts_and_resources_match_package_files(tmp_path: Path) -> None:
