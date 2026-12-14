@@ -179,6 +179,8 @@ Read the first failing test in the `run_tests` summary: it gives the file, the l
 
 Never edit a test to make a wrong design pass. Edit a test only when the test itself is wrong, and say why. Never weaken a requirement silently; change it in `write_spec` and tell the user.
 
+A layout timing or DRC failure is a later step (M2). When those reports exist, start with `explain('debug-timing')` or `explain('debug-drc')`.
+
 ## Stop rules
 
 - At most 8 `run_tests` iterations per simulator on the same failure. Then stop and report what you tried and what you saw.
@@ -192,4 +194,4 @@ The owner approves the spec, from a terminal, with `siliconsmith approve`. It is
 
 ## What done looks like
 
-`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Later checks (layout, Tiny Tapeout export) are not available yet; say so rather than implying the chip is ready to submit. Submitting to a shuttle is always done by the owner by hand.
+`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Later checks (layout, Tiny Tapeout export) are not available yet; say so rather than implying the chip is ready to submit. When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Submitting to a shuttle is always done by the owner by hand.
