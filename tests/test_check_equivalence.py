@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from conftest import REPO_ROOT
 from mcp.server.mcpserver.exceptions import ToolError
 from test_synthesize import NETLIST, SynthRunner, make, outcome, synth_part, worker_result
 
@@ -490,3 +491,40 @@ def test_the_description_says_what_is_and_is_not_checked() -> None:
         "seconds for a small design",
     ):
         assert phrase in text, phrase
+
+
+def _plain(text: str) -> str:
+    """Markdown backticks and Python line-continuations out of the way for a phrase search."""
+    return text.replace("`", "").replace("\\", "")
+
+
+def test_the_not_detected_list_is_the_same_in_all_five_places() -> None:
+    """#70: DESCRIPTION, chip-design-loop, beginner guide, PLAN and ISSUES name the same gaps."""
+    docs = {
+        "DESCRIPTION": tool.DESCRIPTION,
+        "skill": (REPO_ROOT / "src/siliconsmith/skills/chip-design-loop/SKILL.md").read_text(),
+        "beginner": (REPO_ROOT / "docs/beginner-guide.md").read_text(),
+        "PLAN": (REPO_ROOT / "PLAN.md").read_text(),
+        "ISSUES": (REPO_ROOT / "ISSUES.md").read_text(),
+    }
+    phrases = (
+        "exactly 32 bits",
+        "W - 1",
+        "W * 2",
+        "32'hffff_ffff",
+        "unsigned in Icarus",
+        "$dimensions",
+        "enum item",
+        "$signed",
+        "constant function's case",
+        "declared narrower",
+        "select outside the range inside a constant function",
+        "as wide as",
+    )
+    for name, text in docs.items():
+        plain = _plain(text)
+        for phrase in phrases:
+            assert phrase in plain, f"{name} is missing {phrase!r}"
+        # the integer-loop case is the width of the start, not sign-extension of the start
+        assert "extends a narrower sized loop start" not in plain, name
+        assert "narrower than its integer variable with the top bit set" not in plain, name
