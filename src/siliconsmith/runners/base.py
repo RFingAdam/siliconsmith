@@ -22,6 +22,16 @@ class WorkerOutcome:
     run_id: str | None = None
 
 
+@dataclass(frozen=True)
+class ContainerState:
+    """What `docker inspect` says about a named container, or that it is gone."""
+
+    exists: bool
+    running: bool
+    exit_code: int | None
+    status: str
+
+
 class Runner(Protocol):
     def run(
         self,

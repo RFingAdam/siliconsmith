@@ -302,7 +302,7 @@ says what you want, run `siliconsmith approve <project folder>`.
 
 ## Tools
 
-The server offers 14 tools today.
+The server offers 17 tools today.
 
 | Tool | What it does |
 | --- | --- |
@@ -318,6 +318,9 @@ The server offers 14 tools today.
 | `inspect_waves` | Shows how chosen signals changed in a kept wave file, as a short table (RTL or gate-level). |
 | `synthesize` | Builds the design from sky130 standard cells with Yosys, following the LibreLane 3.0.14 recipe that Tiny Tapeout uses. Reports cells (flip-flops vs logic), area, top cell types and an estimated tile utilization. Catches loops, double drivers, undriven outputs, cells Tiny Tapeout forbids, and designs far too big for the tile. |
 | `check_equivalence` | Proves that the sky130 gates do what the RTL does, as Yosys reads it. A difference names the output bit and clock cycle; "not proven" says why and is never a pass. It refuses, by name and line, the common constructs that a simulator and synthesis read differently, so run gate-level simulation as well. |
+| `job_status` | Polls a long-running detached job (layout, later) by `job_id`. The start call returns at once; this still works after the MCP server restarts. |
+| `job_wait` | Waits on a job and sends progress notifications so the client does not time out. Returns after 60 s by default if the job is still running; call it again. |
+| `job_cancel` | Stops a detached job (`docker kill`) and records cancelled. |
 | `status` | Shows the validation table and writes it to `docs/verification.md`. It only reads the ledger; it never runs a simulation. |
 | `explain` | Answers in plain English from the skills and the glossary. Try `explain('chip-design-loop')`, `explain('debug-timing')`, `explain('latch')` or `explain('list')`. |
 
