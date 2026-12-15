@@ -33,7 +33,7 @@
 
 ## The skills the agent reads
 
-The agent gets its guidance from five skills, served through the `explain` tool. You can read
+The agent gets its guidance from seven skills, served through the `explain` tool. You can read
 them here too:
 
 - [chip-design-loop](../src/siliconsmith/skills/chip-design-loop/SKILL.md): the whole loop. The
@@ -45,3 +45,7 @@ them here too:
 - [myhdl-style](../src/siliconsmith/skills/myhdl-style/SKILL.md): writing designs in MyHDL 0.11.
 - [cocotb2-tests](../src/siliconsmith/skills/cocotb2-tests/SKILL.md): writing cocotb 2.1 tests,
   including how to convert cocotb 1.x examples.
+- [debug-timing](../src/siliconsmith/skills/debug-timing/SKILL.md): how to read a layout timing
+  report (WNS, TNS, worst paths) and the usual fixes.
+- [debug-drc](../src/siliconsmith/skills/debug-drc/SKILL.md): how to read Magic and KLayout DRC
+  counts, antenna and placement failures, and the usual size and density fixes.

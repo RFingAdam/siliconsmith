@@ -142,6 +142,7 @@ SEQ = 5  # induction length of equiv_simple / equiv_induct (and the base case: S
 DEPTH = 32  # cycles of the referee from reset
 BUDGET_S = 120.0  # per Yosys call (grows with cell count, see budget_for)
 DEADLINE_S = 300.0  # the whole check (doubled when the per-call budget grows)
+MAX_DEADLINE_S = DEADLINE_S * 2.0  # budget_for's whole-check cap; the container call covers this
 CELL_BUDGET_DIVISOR = 20.0  # extra seconds per cell on the per-call budget
 CELL_BUDGET_EXTRA_MAX = 180.0  # cap on that extra, so a huge netlist still finishes
 # How often the race of the two searches from reset (stage 4, `race_yosys`) looks whether one
@@ -339,6 +340,8 @@ class _Run:
             "time_limit_hit": False,
             "detail": [],
             "netlist_sha256": None,
+            "budget_s": clock.budget,
+            "deadline_s": clock.deadline,
         }
 
     def timed(self, key: str, since: float) -> None:

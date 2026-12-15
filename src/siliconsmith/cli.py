@@ -30,7 +30,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
     # `server` is dispatched in main() before parsing, so its own options stay in server.py.
     sub.add_parser(
-        "server", help="run the MCP server over stdio (see `siliconsmith server --help`)"
+        "server",
+        help="run the MCP server over stdio or streamable HTTP (see `siliconsmith server --help`)",
     )
     for name, text in (
         ("status", "show which validation steps pass and write docs/verification.md"),

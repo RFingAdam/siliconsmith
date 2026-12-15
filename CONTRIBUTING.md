@@ -58,8 +58,10 @@ Set `SILICONSMITH_IMAGE` to test against an image with another name.
 - **unit** (Python 3.11 and 3.14): `uv run pytest -m "not integration"`.
 - **integration**: pulls the toolchain image (or builds it when the pull fails, for example
   because a new tag is not published yet) and runs `uv run pytest -m integration`.
-- **image** (a separate workflow, only when `docker/` or `image.yml` changes): builds and smoke-tests
-  the image on pull requests, and publishes it to GHCR on `main`.
+- **image** (a separate workflow, only when `docker/` or `image.yml` changes): builds and
+  smoke-tests `linux/amd64` and `linux/arm64` natively on pull requests, and on `main` publishes
+  a multi-arch `ctx-<h>` tag plus a corresponding-source OCI image
+  (`ghcr.io/rfingadam/siliconsmith-toolchain-sources`).
 
 ### Files that must stay in sync
 
