@@ -170,6 +170,27 @@ def skills_root() -> Traversable:
     return resources.files("siliconsmith") / "skills"
 
 
+def raw_text(name: str) -> str:
+    """The packaged file for a skill or the glossary, byte-for-byte.
+
+    `name` is a skill folder (`chip-design-loop`) or `glossary`. Unknown names raise KeyError.
+    """
+    for doc in load().docs:
+        if doc.name == name:
+            root = skills_root()
+            path = root / "glossary.md" if doc.is_glossary else root / doc.name / "SKILL.md"
+            return path.read_text(encoding="utf-8")
+    raise KeyError(name)
+
+
+def packaged_skill_texts() -> tuple[tuple[str, str], ...]:
+    """`(name, SKILL.md text)` for every packaged skill, in load order.
+
+    The glossary is not a skill.
+    """
+    return tuple((doc.name, raw_text(doc.name)) for doc in load().skills)
+
+
 @lru_cache(maxsize=1)
 def load() -> Knowledge:
     """Read every skill and the glossary from the package data."""

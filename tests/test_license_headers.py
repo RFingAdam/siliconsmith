@@ -170,6 +170,9 @@ GENERATOR_MODULES = [
     "jobs.py",
     "worker/wrapper_gen.py",
     "worker/emit.py",
+    "install_skills.py",
+    "plugin.py",
+    "mcp_skills.py",
     "acoustic/spice.py",
 ]
 

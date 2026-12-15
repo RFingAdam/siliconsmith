@@ -234,12 +234,14 @@ The server uses the official MCP Python SDK v2 (`mcp>=2.3,<3`). One module per t
 
 ### 5.6 Skills (playbooks shipped with the package)
 
-Each skill is a `SKILL.md` file (YAML front matter with `name` and `description`, then plain text) shipped as package data under `src/siliconsmith/skills/<name>/SKILL.md`. The server delivers them two ways, so any MCP client gets them:
+Each skill is a `SKILL.md` file (YAML front matter with `name` and `description`, then plain text) shipped as package data under `src/siliconsmith/skills/<name>/SKILL.md`. That directory is the only source of skill text. The server delivers them four ways, so any MCP client gets them:
 
 - its MCP `instructions` (at most 4 KB: the loop in short form and a pointer to `explain`);
-- the `explain(topic)` tool, which returns skill sections and glossary entries.
+- the `explain(topic)` tool, which returns skill sections and glossary entries;
+- MCP prompts and resources (`siliconsmith://skill/<name>`), which return the packaged file bytes;
+- `siliconsmith install-skills --client claude|codex|cursor [--user]`, which copies the same files into the client's skills folder.
 
-A Claude Code plugin, a `siliconsmith install-skills` command and MCP prompts/resources come later (M3-6).
+A Claude Code plugin (`.claude-plugin/plugin.json`) bundles the MCP server config and points `skills` at that same package directory. `write_plugin` can materialize a standalone plugin directory from the package for a wheel install. There is no second copy of the playbooks in git (M3-6).
 
 Skills in M0:
 

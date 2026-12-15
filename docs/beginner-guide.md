@@ -21,7 +21,7 @@ The target is [Tiny Tapeout](https://tinytapeout.com/): a program that puts many
 
 If a test fails, the agent gets the failing assertion with the expected and actual values, and can look at a **waveform** (the simulation's oscilloscope trace).
 
-You can ask the agent for an explanation at any time: the `explain` tool answers from the built-in skills and glossary (try asking it to `explain('chip-design-loop')` or `explain('latch')`).
+You can ask the agent for an explanation at any time: the `explain` tool answers from the built-in skills and glossary (try asking it to `explain('chip-design-loop')` or `explain('latch')`). The same playbooks are MCP prompts and resources, and `siliconsmith install-skills --client claude` (or `cursor` / `codex`) copies them into the agent's skills folder.
 
 ## What each check proves, and what it does not
 

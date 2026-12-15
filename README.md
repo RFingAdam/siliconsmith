@@ -120,7 +120,8 @@ for one) and goes back to step 1. The parts:
   for the next step. A bad argument comes back as a tool error that says what to do.
 - **Skills**: seven playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
   `cocotb2-tests`, `debug-timing`, `debug-drc`) and a 42-term plain-English glossary. The agent
-  reads them through the `explain` tool, so the guidance travels with the server.
+  reads them through the `explain` tool, as MCP prompts and resources, or as files copied by
+  `siliconsmith install-skills`. There is one copy of the text, in the package.
 - **A pinned toolchain image** with Icarus Verilog, Verilator, Yosys, cocotb, Amaranth, MyHDL and
   the sky130 cell library files. Same versions on every machine and in CI. See
   [Toolchain image](#toolchain-image).
@@ -281,13 +282,42 @@ tool_timeout_sec = 1800
 These snippets are tested: `tests/test_readme_snippets.py` launches the Claude Code and Cursor
 configurations over stdio, checks the tool list, and parses the Codex one.
 
-**Where your projects go.** The server keeps all projects in one **root** folder, one subfolder
-per project. It takes the root from `--root`, then the `SILICONSMITH_ROOT` environment variable,
+### 4. Optional: load the skills in the agent
+
+The server already teaches the agent through `explain` and its short `instructions`. To also
+install the playbooks as the agent's own skills (Claude Code, Cursor or Codex):
+
+```sh
+siliconsmith install-skills --client claude
+siliconsmith install-skills --client claude --user
+siliconsmith install-skills --client cursor
+siliconsmith install-skills --client codex
+```
+
+Without `--user` the files go in this folder (`.claude/skills`, `.cursor/skills` or
+`.agents/skills`). With `--user` they go in the home-directory folder (`~/.claude/skills`,
+`~/.cursor/skills` or `~/.codex/skills`).
+
+Claude Code can also load Siliconsmith as a plugin (MCP server config plus the same skills).
+From a clone of this repository:
+
+```sh
+claude plugin marketplace add RFingAdam/siliconsmith
+claude plugin install siliconsmith@siliconsmith
+```
+
+Or `claude --plugin-dir /path/to/siliconsmith`. The plugin's skills path is
+`src/siliconsmith/skills/`; there is no second copy of the playbooks.
+
+### 5. Where your projects go
+
+The server keeps all projects in one **root** folder, one subfolder per project.
+It takes the root from `--root`, then the `SILICONSMITH_ROOT` environment variable,
 then `CLAUDE_PROJECT_DIR`, then the folder it was started in. It refuses `/` and your home folder
 unless you pass them with `--root` on purpose. `--default-frontend amaranth|myhdl|verilog` lets
 `create_project` skip the `frontend` argument.
 
-### 4. Try it
+### 6. Try it
 
 Check the setup first: ask the agent to "call Siliconsmith's `toolchain_info`". It reports Docker,
 the image and every tool's version.
@@ -324,13 +354,14 @@ The server offers 17 tools today.
 | `status` | Shows the validation table and writes it to `docs/verification.md`. It only reads the ledger; it never runs a simulation. |
 | `explain` | Answers in plain English from the skills and the glossary. Try `explain('chip-design-loop')`, `explain('debug-timing')`, `explain('latch')` or `explain('list')`. |
 
-**Command line.** Two commands come with the install:
+**Command line.** These commands come with the install:
 
 | Command | What it does |
 | --- | --- |
 | `siliconsmith-mcp [--root DIR] [--default-frontend FE]` | Runs the MCP server over stdio. `siliconsmith server` is the same thing. Add `--transport http` for Streamable HTTP on `http://127.0.0.1:8000/mcp` (loopback unless a bearer token is set with `--token`, `--token-file`, or `SILICONSMITH_HTTP_TOKEN`; a non-loopback bind also needs `--allowed-host`). |
 | `siliconsmith status <project folder>` | Prints the validation table and writes `docs/verification.md`. |
 | `siliconsmith approve <project folder>` | You approve `spec.yaml`. It shows the requirements, asks you to type `approve`, and records your git `user.name` and the spec's hash in the ledger. It needs a terminal. |
+| `siliconsmith install-skills --client claude\|codex\|cursor [--user]` | Copies the packaged `SKILL.md` playbooks into that agent's skills folder. |
 | `siliconsmith --version` | Prints the version. |
 
 Environment variables: `SILICONSMITH_IMAGE` (use a different toolchain image),

@@ -28,6 +28,7 @@ from siliconsmith.http import (
     resolve_http_token,
     run_http,
 )
+from siliconsmith.mcp_skills import register as register_skills
 from siliconsmith.runners.base import Runner
 from siliconsmith.runners.docker import DockerRunner, image_name
 from siliconsmith.tools import register_all
@@ -107,6 +108,7 @@ def build_server(
     server = MCPServer("siliconsmith", instructions=INSTRUCTIONS, version=__version__)
     ctx = ServerContext(root=root, default_frontend=default_frontend, image=image, runner=runner)
     register_all(server, ctx)
+    register_skills(server)
     return server
 
 
