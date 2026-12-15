@@ -60,14 +60,14 @@ from siliconsmith.utilization import (
     read_tt_config,
 )
 from siliconsmith.worker import limits as lim
-from siliconsmith.worker.equiv import BUDGET_S, DEADLINE_S, NOT_A_PASS
+from siliconsmith.worker.equiv import BUDGET_S, DEADLINE_S, MAX_DEADLINE_S, NOT_A_PASS
 from siliconsmith.worker.equiv_parse import show_bits
 
-# The check's own limit (worker: 300 s), and the whole container call: the synthesis part, the
-# check and a margin for emit and for reading the results.
+# The check's own limit on a small design (worker: 300 s). A larger netlist doubles that
+# (`budget_for`); the container call covers synthesis, the grown deadline, and a margin.
 EQUIV_DEADLINE_S = DEADLINE_S
 RUN_MARGIN_S = 60.0
-EQUIV_TIMEOUT_S = SYNTH_TIMEOUT_S + EQUIV_DEADLINE_S + RUN_MARGIN_S
+EQUIV_TIMEOUT_S = SYNTH_TIMEOUT_S + MAX_DEADLINE_S + RUN_MARGIN_S
 SUMMARY_FINDINGS = 6
 SUMMARY_TRACE_ROWS = 6
 SIGNAL_KEYS = 8
@@ -142,6 +142,8 @@ class _Equiv(_Strict):
     time_limit_hit: bool = False
     detail: list[str] = Field(default_factory=list, max_length=lim.MAX_EQUIV_DETAIL)
     netlist_sha256: str | None = Field(default=None, max_length=64)
+    budget_s: float | None = Field(default=None, ge=0)
+    deadline_s: float | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _consistent(self) -> _Equiv:
@@ -397,6 +399,8 @@ def _verdict_result(
         "method": equiv.method,
         "netlist_sha256": sha,
     }
+    per_step = BUDGET_S if equiv.budget_s is None else equiv.budget_s
+    whole = EQUIV_DEADLINE_S if equiv.deadline_s is None else equiv.deadline_s
     details: dict[str, Any] = {
         "stage": "equiv_error" if equiv.verdict == "error" else equiv.verdict,
         "frontend": frontend.key,
@@ -422,15 +426,18 @@ def _verdict_result(
             "netlist_sha256": sha,
         },
         "warnings": warnings,
-        "limits": {"per_step_s": BUDGET_S, "total_s": EQUIV_DEADLINE_S},
+        "limits": {"per_step_s": per_step, "total_s": whole},
+        "budget_s": per_step,
+        "deadline_s": whole,
     }
     seconds = equiv.seconds.get("total", 0.0)
     notes = [f"Warning: {w}" for w in warnings[:2]]
+    budget_note = f"(budget {per_step:.0f} s per Yosys call, {whole:.0f} s for the check)"
     if equiv.verdict == "equivalent":
         lines = [
             "Equivalent: the sky130 netlist does the same as the RTL "
             f"(proven by {_method_text(equiv.method)}).",
-            f"{equiv.message} The check took {seconds:.0f} s.",
+            f"{equiv.message} The check took {seconds:.0f} s {budget_note}.",
             NOT_CHECKED,
             *notes,
             f"Netlist checked: sha256 {sha[:12]}... (the one synthesis just wrote).",
@@ -467,8 +474,8 @@ def _verdict_result(
             )
         if equiv.time_limit_hit:
             lines.append(
-                f"A step was stopped at its time limit ({BUDGET_S:.0f} s per step, "
-                f"{EQUIV_DEADLINE_S:.0f} s in all)."
+                f"A step was stopped at its time limit ({per_step:.0f} s per step, "
+                f"{whole:.0f} s in all)."
             )
         lines += [*notes, "Status shows Equivalence as fail until it is proven."]
         hints = [_GUARD_HINTS.get(equiv.reason or "", _GUARD_HINTS["unproven_points"])]

@@ -210,6 +210,58 @@ async def test_equiv_designs(server: Client, tmp_path: Path, design: str, fe: st
         assert states["equivalence"] == "pass"
 
 
+# #68: a small register file that must prove on CI and print the budget. mul8 and fifo4
+# stay fixtures (`docs/equiv-budget.md`): a full proof can take minutes and blew the 45 min
+# integration job. CI is not an idle host; time_limit is allowed, never a false equivalent.
+BUDGET_DESIGNS = ("regfile",)
+
+
+@pytest.mark.parametrize("design", BUDGET_DESIGNS)
+async def test_equiv_budget_designs_prove(server: Client, tmp_path: Path, design: str) -> None:
+    async with server as client:
+        await design_project(client, tmp_path, design, "verilog")
+        started = time.monotonic()
+        result = await call(client, "check_equivalence", project=design)
+        took = time.monotonic() - started
+        details = result["details"]
+        print(
+            f"\n{design}: {details.get('verdict')} {details.get('reason')} "
+            f"budget={details.get('limits')} seconds={details.get('seconds')} wall={took:.1f}s"
+        )
+        assert details.get("stage") not in ("lint", "ports", "elaborate", "synth_failed"), result[
+            "summary"
+        ]
+        limits = details["limits"]
+        assert limits["per_step_s"] >= 120.0 and limits["total_s"] >= 300.0
+        assert f"{limits['per_step_s']:.0f}" in result["summary"]
+        assert f"{limits['total_s']:.0f}" in result["summary"]
+        if result["ok"]:
+            assert details["verdict"] == "equivalent" and details["reason"] is None
+            return
+        assert details["verdict"] == "not_proven" and details["reason"] == "time_limit", result[
+            "summary"
+        ] + json.dumps(details, indent=1)
+
+
+async def test_equiv_reencoded_fsm(server: Client, tmp_path: Path) -> None:
+    """A beginner case FSM. Prefer equivalent; if pairing still fails, the message names
+    gate-level simulation and Yosys's fsm pass (issue #68)."""
+    async with server as client:
+        await design_project(client, tmp_path, "fsmoh", "verilog")
+        result = await call(client, "check_equivalence", project="fsmoh")
+        details = result["details"]
+        print(
+            f"\nfsmoh: {details.get('verdict')} {details.get('reason')} {result['summary'][:200]}"
+        )
+        blob = result["summary"] + " ".join(result.get("next_hints") or [])
+        if result["ok"]:
+            assert details["verdict"] == "equivalent" and details["reason"] is None
+            return
+        assert details["verdict"] == "not_proven" and details["reason"] == "unproven_points"
+        assert "run_tests" in blob and "gl=True" in blob
+        assert "re-encodes" in blob or "one-hot" in blob or "fsm" in blob
+
+
 # -- regression seeds from the attack rounds ----------------------------------------------------
 # Netlist seeds: one real production counter netlist, ten hand edits, ONE container call (the
 # synthesis is the slow part). Each answer must be one of the refusals named here, never a pass.

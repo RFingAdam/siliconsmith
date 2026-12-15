@@ -10,7 +10,19 @@ the image, and the upstream address of everything else. For Ubuntu packages the 
 Ubuntu archive (https://archive.ubuntu.com/ubuntu/pool/ and https://launchpad.net/ubuntu).
 
 If you received this image and you want a copy of the complete corresponding source code for
-any GPL or LGPL component in it, ask for it by opening an issue at
+any GPL or LGPL component in it, pull the hosted bundle first. It is an OCI image named after
+this image's tag and digest:
+
+    ghcr.io/rfingadam/siliconsmith-toolchain-sources:<same ctx- tag>
+    ghcr.io/rfingadam/siliconsmith-toolchain-sources:sha256-<digest without the sha256: prefix>
+
+Extract it with `docker create` and `docker cp` (a scratch image has no shell):
+
+    id=$(docker create ghcr.io/rfingadam/siliconsmith-toolchain-sources:<tag>)
+    docker cp "$id":/sources.tar.xz .
+    docker rm "$id"
+
+If that image is missing, ask for the source by opening an issue at
 https://github.com/RFingAdam/siliconsmith/issues, and name the image tag or digest. We will
 provide the source for a charge no more than the cost of physically performing the distribution.
 
