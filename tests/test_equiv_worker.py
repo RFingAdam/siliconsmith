@@ -2623,6 +2623,64 @@ def test_a_parameter_with_the_same_value_and_another_width_is_refused_before_yos
     assert fake.tags == []  # named before Yosys's elaboration
 
 
+def yosys_param(bits: str, line: int = 11, name: str = "M") -> str:
+    """A `write_rtlil` snippet of one sourced parameter, as Yosys 0.62 emits after `hierarchy`."""
+    return (
+        f'module \\tt_um_chip\n  attribute \\src "chip.v:{line}.20-{line}.21"\n'
+        f"  parameter \\{name} {bits}\nend\n"
+    )
+
+
+def test_yosys_elaboration_that_disagrees_with_the_simulator_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#67 typeparam: Icarus and Verilator agree on 16; Yosys 0.62 folds the localparam to 0."""
+    sim = SIM_TOP + 'P_0x1 .param/l "M" 1 4 11, +C4<' + "0" * 27 + "10000>;\n" + SIM_TABLE
+    simulator(monkeypatch, equiv.LintRun(0, ""), sim)
+    fake = fake_elab(yosys_param("4'0000"))
+    got, _ = purity(
+        tmp_path, monkeypatch, equiv.LintRun(0, ""), tree=param_tree("32'sh10"), fake=fake
+    )
+    assert got is not None and got[0] == "guard_sim_synth_differ", got
+    assert "(chip.v, line 11) gives the parameter `M` the value 16 in a simulator" in got[1]
+    assert "but 0 in Yosys's elaboration" in got[1]
+    assert fake.tags == ["elab"]
+
+
+def test_yosys_width_that_differs_from_icarus_and_verilator_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#67: Icarus and Verilator agree on 9 bits; Yosys keeps 8. The Icarus-vs-Verilator
+    stand-in would have let this through."""
+    sim = SIM_TOP + 'P_0x1 .param/l "M" 1 4 11, C4<011111111>;\n' + SIM_TABLE
+    simulator(monkeypatch, equiv.LintRun(0, ""), sim)
+    fake = fake_elab(yosys_param("8'11111111"))
+    got, _ = purity(
+        tmp_path,
+        monkeypatch,
+        equiv.LintRun(0, ""),
+        tree=param_tree("9'h0ff", signed=False),
+        fake=fake,
+    )
+    assert got is not None and got[0] == "guard_sim_synth_differ", got
+    assert "parameter `M` the same value but 9 bits in a simulator" in got[1]
+    assert "8 bits in Yosys's elaboration" in got[1]
+    assert fake.tags == ["elab"]
+
+
+def test_an_integer_minus_one_in_yosys_matches_the_simulator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`localparam integer M = -1`: 32 ones in Yosys, signed -1 in Icarus and Verilator."""
+    sim = SIM_TOP + 'P_0x1 .param/l "M" 1 4 11, +C4<' + "1" * 32 + ">;\n" + SIM_TABLE
+    simulator(monkeypatch, equiv.LintRun(0, ""), sim)
+    fake = fake_elab(yosys_param("32'" + "1" * 32))
+    got, _ = purity(
+        tmp_path, monkeypatch, equiv.LintRun(0, ""), tree=param_tree("32'shffffffff"), fake=fake
+    )
+    assert got is None and fake.tags == ["elab"]
+
+
 # Round 16 breal: `localparam real R = pick(4'b1010, 6);` on line 7 of chip.v. Before V3Param the
 # value holds the call (`pick` reads `v[k]`); Verilator's value is the real 0.0, Icarus's 1.0.
 def pick_tree(where: str) -> str:
@@ -3130,7 +3188,7 @@ def test_the_narrow_argument_rule_gets_only_the_values_both_tools_list_and_its_r
     values = {both: [(u0, 14), (u1, 13)], verilator_only: [(u0, 1), (u1, 2)]}
     simulated = {both: [(u0, 14), (u1, 13)], simulator_only: [(u0, 5), (u1, 6)]}
     monkeypatch.setattr(equiv.equiv_tree, "parameter_values", lambda tree, meta, ours: values)
-    monkeypatch.setattr(equiv, "_icarus_checks", lambda *args: (None, simulated))
+    monkeypatch.setattr(equiv, "_icarus_checks", lambda *args: (None, simulated, {}))
     seen: list[Any] = []
 
     def narrow(*args: Any) -> Any:
