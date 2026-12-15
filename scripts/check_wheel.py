@@ -23,6 +23,8 @@ REQUIRED_SKILLS = (
     "myhdl-style",
     "cocotb2-tests",
     "tt-bringup",
+    "debug-timing",
+    "debug-drc",
 )
 REQUIRED_FILES = (
     *(f"siliconsmith/skills/{name}/SKILL.md" for name in REQUIRED_SKILLS),

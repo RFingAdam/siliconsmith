@@ -34,8 +34,8 @@
 
 ## The skills the agent reads
 
-The agent gets its guidance from the packaged skills, served through the `explain` tool. You can
-read them here too:
+The agent gets its guidance from eight skills, served through the `explain` tool. You can read
+them here too:
 
 - [chip-design-loop](../src/siliconsmith/skills/chip-design-loop/SKILL.md): the whole loop. The
   agent reads this first.
@@ -48,3 +48,7 @@ read them here too:
   including how to convert cocotb 1.x examples.
 - [tt-bringup](../src/siliconsmith/skills/tt-bringup/SKILL.md): ClockCycles tests for the demo
   board, microcotb, and the owner's shuttle step.
+- [debug-timing](../src/siliconsmith/skills/debug-timing/SKILL.md): how to read a layout timing
+  report (WNS, TNS, worst paths) and the usual fixes.
+- [debug-drc](../src/siliconsmith/skills/debug-drc/SKILL.md): how to read Magic and KLayout DRC
+  counts, antenna and placement failures, and the usual size and density fixes.

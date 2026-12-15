@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Adam Engelbrecht
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// #68: a 4-entry FIFO. Stage 1 pairing plus a short referee when induction closed.
+// #68: a 4-entry FIFO. The check grows the proof budget with cell count.
 `default_nettype none
 module fifo4 (
     input  wire [7:0] ui_in, output wire [7:0] uo_out, input  wire [7:0] uio_in,
@@ -19,5 +19,5 @@ module fifo4 (
   end
   assign uo_out = q;
   assign uio_out = 8'd0; assign uio_oe = 8'd0;
-  wire _unused = &{1'b0, uio_in, ena, clk, rst_n};
+  wire _unused = &{1'b0, uio_in, ena};
 endmodule

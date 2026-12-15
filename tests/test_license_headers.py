@@ -171,6 +171,7 @@ GENERATOR_MODULES = [
     "bringup.py",
     "worker/wrapper_gen.py",
     "worker/emit.py",
+    "acoustic/spice.py",
 ]
 
 

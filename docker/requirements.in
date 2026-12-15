@@ -1,9 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Adam Engelbrecht
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Direct dependencies of the toolchain image. docker/requirements.lock is generated from this file:
+# Direct dependencies of the toolchain image. docker/requirements.lock is generated from this file.
+# uv cannot repeat --python-platform; compile once per platform. The two currently match because
+# uv records every published wheel of each pin (x86_64-manylinux_2_39 and aarch64-manylinux_2_39):
 #   uv pip compile --generate-hashes --python-version 3.12 \
 #     --python-platform x86_64-manylinux_2_39 --no-header -o requirements.lock requirements.in
+#   uv pip compile --generate-hashes --python-version 3.12 \
+#     --python-platform aarch64-manylinux_2_39 --no-header -o /tmp/requirements.arm64.lock
 
 cocotb==2.1.0
 pytest==9.2.0

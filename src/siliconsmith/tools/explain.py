@@ -21,11 +21,12 @@ from siliconsmith.result import ToolResult
 DESCRIPTION = """\
 Explain a topic in plain English from the packaged skills and glossary. topic can be a skill \
 name ('chip-design-loop', 'tt-rules', 'amaranth-style', 'myhdl-style', 'cocotb2-tests', \
-'tt-bringup': you get the overview and the list of sections), a section heading, a glossary \
-term ('latch', 'slack', 'GDS'), or a few keywords. The best match comes back with up to 4 other \
-suggestions. 'list' or an empty topic returns the catalogue. An unknown topic is not an error; \
-it returns suggestions. The summary is the start of the text; details.text has all of it and \
-details.source says where it came from. Start with explain('chip-design-loop').
+'tt-bringup', 'debug-timing', 'debug-drc': you get the overview and the list of sections), a \
+section heading, a glossary term ('latch', 'slack', 'GDS'), or a few keywords. The best match \
+comes back with up to 4 other suggestions. 'list' or an empty topic returns the catalogue. An \
+unknown topic is not \
+an error; it returns suggestions. The summary is the start of the text; details.text has all of \
+it and details.source says where it came from. Start with explain('chip-design-loop').
 """
 
 

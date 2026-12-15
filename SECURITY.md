@@ -30,8 +30,11 @@ check that a problem still exists on `main` before you report it.
 
 ## How Siliconsmith protects your machine
 
-- **Transport.** The MCP server talks to the agent over stdin and stdout only; it does not listen
-  on the network.
+- **Transport.** The MCP server talks to the agent over stdin and stdout by default. Streamable
+  HTTP (`--transport http`) binds loopback unless a bearer token is configured; Origin is
+  validated and DNS-rebinding protection is always on. A foreign Origin is refused. Whoever can
+  call the tools can start containers, so do not expose the HTTP port on the network without a
+  token.
 - **What runs in a container.** Code the agent wrote: an Amaranth or MyHDL design (Python that
   runs while it is turned into Verilog) and cocotb tests. The server never imports that code.
 - **Container flags.** Each step gets a fresh container from the pinned toolchain image, started
