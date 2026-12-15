@@ -173,6 +173,7 @@ GENERATOR_MODULES = [
     "tools/export_tt.py",
     "worker/wrapper_gen.py",
     "worker/emit.py",
+    "acoustic/spice.py",
 ]
 
 

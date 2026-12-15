@@ -156,7 +156,7 @@ Not detected: a real parameter override (Yosys keeps six decimals: `1.0e-9` beco
 ## Simulator limits
 
 Icarus 12 stops with an internal error on a parameter whose type is a typedef with two packed dimensions (`typedef logic [1:0][3:0] pair_t;` then `localparam pair_t P`; Yosys already rejects `localparam [1:0][3:0] P`); that is refused with the line quoted: declare it as a plain vector (`localparam [7:0] P`) and take the pieces with part-selects (`P[4*i +: 4]`).
-The check does not see these Icarus 12 quirks: `$bits` is unsigned there (signed in Verilator and Yosys), `$dimensions` of a parameter is 0 (1 elsewhere), an enum item's value is worked out at its own width (`E_A = 4'd15 + 4'd1` is 0), and a `$signed(...)` expression connected to a wider input port is padded with zeros where the gates extend its sign. Connect a signed wire of the port's width instead.
+The check does not see these Icarus 12 quirks: `$bits` is unsigned in Icarus (signed in Verilator and Yosys), `$dimensions` of a parameter is 0 (1 elsewhere), an enum item's value is worked out at its own width (`E_A = 4'd15 + 4'd1` is 0), and a `$signed(...)` expression connected to a wider input port is padded with zeros where the gates extend its sign. Connect a signed wire of the port's width instead.
 Nor does it see Yosys 0.62 working a constant `case` item, or a constant function's `case` expression, out at its own width (`case (w) LAST + 1'b1:` with a 4-bit `LAST` is 0 in the gates), making a loop variable as wide as a narrow sized start (`for (i = 4'd8; ...)`: write `i = 8`), or making a loop variable declared narrower than its start value wider.
 
 ## Too big for the tile
@@ -183,6 +183,8 @@ Read the first failing test in the `run_tests` summary: it gives the file, the l
 
 Never edit a test to make a wrong design pass. Edit a test only when the test itself is wrong, and say why. Never weaken a requirement silently; change it in `write_spec` and tell the user.
 
+A layout timing or DRC failure is a later step (M2). When those reports exist, start with `explain('debug-timing')` or `explain('debug-drc')`.
+
 ## Stop rules
 
 - At most 8 `run_tests` iterations per simulator on the same failure. Then stop and report what you tried and what you saw.
@@ -196,4 +198,4 @@ The owner approves the spec, from a terminal, with `siliconsmith approve`. It is
 
 ## What done looks like
 
-`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. `export_tt` can write a Tiny Tapeout-shaped folder, but that is not a tapeout: say so rather than implying the chip is ready to submit. Submitting to a shuttle is always done by the owner by hand.
+`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. `export_tt` can write a Tiny Tapeout-shaped folder, but that is not a tapeout: say so rather than implying the chip is ready to submit. When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Submitting to a shuttle is always done by the owner by hand.

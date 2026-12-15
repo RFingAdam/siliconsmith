@@ -2590,6 +2590,11 @@ def test_a_constant_argument_that_carries_past_its_own_width_is_refused() -> Non
     assert "A simulator works the argument out at the input's width, Yosys 0.62" in got.sentence
     assert "Make the argument as wide as the input: use a plain number (`LAST + 1`" in got.sentence
     assert "`localparam integer N = LAST + 1'b1;`, then `clog2(N)`)" in got.sentence
+    # #70: name the kinds of variable counted as constants (loop variable, function input)
+    assert (
+        "a `for` loop's variable or a function's own inputs, counted as constants" in got.sentence
+    )
+    assert len(got.sentence) <= 2000
     # anywhere: an assign, an override, an always block (any FUNCREF of the tree)
     assert narrow(un("ASSIGNW", call_of(carry()))) is not None
 
