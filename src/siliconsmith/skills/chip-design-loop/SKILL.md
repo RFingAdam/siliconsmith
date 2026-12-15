@@ -194,4 +194,5 @@ The owner approves the spec, from a terminal, with `siliconsmith approve`. It is
 
 ## What done looks like
 
-`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. Silicon bring-up is the owner's step: `export_tt` writes microcotb tests marked unverified until run on hardware, and no tool records a pass. When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Submitting to a shuttle is always done by the owner by hand.
+`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. Silicon bring-up is the owner's step: `export_tt` writes microcotb tests marked unverified until run on hardware, and no tool records a pass.
+When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Submitting to a shuttle is always done by the owner by hand.
