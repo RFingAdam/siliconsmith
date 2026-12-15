@@ -118,9 +118,9 @@ for one) and goes back to step 1. The parts:
   nothing listens on the network. Every tool answers with a short plain-English summary,
   structured details (lint findings with file and line, expected and actual values) and hints
   for the next step. A bad argument comes back as a tool error that says what to do.
-- **Skills**: five playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
-  `cocotb2-tests`) and a 44-term plain-English glossary. The agent reads them through the
-  `explain` tool, so the guidance travels with the server.
+- **Skills**: seven playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
+  `cocotb2-tests`, `debug-timing`, `debug-drc`) and a 44-term plain-English glossary. The agent
+  reads them through the `explain` tool, so the guidance travels with the server.
 - **A pinned toolchain image** with Icarus Verilog, Verilator, Yosys, cocotb, Amaranth, MyHDL and
   the sky130 cell library files. Same versions on every machine and in CI. See
   [Toolchain image](#toolchain-image).
@@ -170,9 +170,9 @@ details and acceptance criteria are in [PLAN.md](PLAN.md) and [ISSUES.md](ISSUES
 
 You need:
 
-- Linux on x86-64, the only platform CI and the demos have used. Native Windows does not work (the
-  server uses POSIX-only file calls); macOS, WSL2 and arm64 are untested, and the image is
-  amd64-only until M5-3.
+- Linux on x86-64 is what the integration job and the demos have used. Native Windows does not
+  work (the server uses POSIX-only file calls); macOS and WSL2 are untested. The toolchain image
+  is published for `linux/amd64` and `linux/arm64`.
 - Docker that your own user can run without `sudo` (check with `docker run --rm hello-world`).
 - Python 3.11 or newer, and [uv](https://docs.astral.sh/uv/) (or pip).
 - An MCP-capable agent: Claude Code, Cursor or Codex. The recorded demos use Claude Code; the
@@ -194,7 +194,7 @@ virtual environment, and either activate it before you start the agent or put th
 ### 2. Pull the toolchain image
 
 ```sh
-docker pull ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2404f27c9c16
+docker pull ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2fffb565b54a
 ```
 
 It is about 258 MB to download. The server never pulls the image by itself. If the image is
@@ -320,19 +320,20 @@ The server offers 15 tools today.
 | `check_equivalence` | Proves that the sky130 gates do what the RTL does, as Yosys reads it. A difference names the output bit and clock cycle; "not proven" says why and is never a pass. It refuses, by name and line, the common constructs that a simulator and synthesis read differently, so run gate-level simulation as well. |
 | `check_mutation` | Injects faults (Yosys `mutate`) into the core and reruns the cocotb tests. `ok` is true only when the original tests pass and they catch at least 70% of the scored sample. Survivors are named so the tests can be strengthened. |
 | `status` | Shows the validation table and writes it to `docs/verification.md`. It only reads the ledger; it never runs a simulation. |
-| `explain` | Answers in plain English from the skills and the glossary. Try `explain('chip-design-loop')`, `explain('latch')` or `explain('list')`. |
+| `explain` | Answers in plain English from the skills and the glossary. Try `explain('chip-design-loop')`, `explain('debug-timing')`, `explain('latch')` or `explain('list')`. |
 
 **Command line.** Two commands come with the install:
 
 | Command | What it does |
 | --- | --- |
-| `siliconsmith-mcp [--root DIR] [--default-frontend FE]` | Runs the MCP server over stdio. `siliconsmith server` is the same thing. |
+| `siliconsmith-mcp [--root DIR] [--default-frontend FE]` | Runs the MCP server over stdio. `siliconsmith server` is the same thing. Add `--transport http` for Streamable HTTP on `http://127.0.0.1:8000/mcp` (loopback unless a bearer token is set with `--token`, `--token-file`, or `SILICONSMITH_HTTP_TOKEN`; a non-loopback bind also needs `--allowed-host`). |
 | `siliconsmith status <project folder>` | Prints the validation table and writes `docs/verification.md`. |
 | `siliconsmith approve <project folder>` | You approve `spec.yaml`. It shows the requirements, asks you to type `approve`, and records your git `user.name` and the spec's hash in the ledger. It needs a terminal. |
 | `siliconsmith --version` | Prints the version. |
 
 Environment variables: `SILICONSMITH_IMAGE` (use a different toolchain image),
-`SILICONSMITH_ROOT` and `CLAUDE_PROJECT_DIR` (the project root, see above).
+`SILICONSMITH_ROOT` and `CLAUDE_PROJECT_DIR` (the project root, see above),
+`SILICONSMITH_HTTP_TOKEN` (bearer token for `--transport http`).
 
 ## Honest limits
 
@@ -371,10 +372,10 @@ Siliconsmith is built to tell you what has been checked and what has not.
 Every simulator and chip tool runs inside one Docker image. It has no network access when
 Siliconsmith runs it.
 
-    ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2404f27c9c16
+    ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2fffb565b54a
 
-Size (linux/amd64 only): about 816 MB unpacked, and about 258 MB to download. An arm64 image is
-planned (M5-3).
+Size (linux/amd64): about 816 MB unpacked, and about 258 MB to download. The same tag is also
+published for linux/arm64; Docker pulls the architecture that matches the machine.
 
 <details>
 <summary>How the size is measured</summary>
@@ -400,7 +401,14 @@ different image, set `SILICONSMITH_IMAGE` for the server, and pass the same name
 `siliconsmith status --image`, because the image is part of what makes a result stale.
 
 To build it yourself instead:
-`docker build -t ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2404f27c9c16 docker/`
+`docker build -t ghcr.io/rfingadam/siliconsmith-toolchain:ctx-2fffb565b54a docker/`
+(add `--platform linux/arm64` on an ARM machine).
+
+Corresponding source for the GPL/LGPL programs in the image is listed in
+`/usr/share/doc/siliconsmith-toolchain/SOURCES.txt`, with a written offer in `OFFER.txt`. The
+hosted backstop is `ghcr.io/rfingadam/siliconsmith-toolchain-sources` tagged with the same
+`ctx-<h>` and with `sha256-<digest>` of the toolchain image. A scratch image has no shell, so
+extract it with `docker create` and `docker cp` (see `OFFER.txt`).
 
 ## Documentation
 

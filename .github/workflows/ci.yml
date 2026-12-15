@@ -84,7 +84,10 @@ jobs:
   integration:
     name: integration
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # M1-3's equiv seed matrix is ~150 docker-backed cases. A fast runner finishes the
+    # whole 444-test job in about 25 min; a slow one spends ~20 s per seed and cannot
+    # finish in 45 min (this branch twice hit the cap at 26%, every started test green).
+    timeout-minutes: 180
     permissions:
       contents: read
       packages: read

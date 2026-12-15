@@ -13,12 +13,21 @@ from conftest import REPO_ROOT
 from mcp import Client
 
 from siliconsmith import knowledge
-from siliconsmith.knowledge import Knowledge, load, parse_skill, split_sections
+from siliconsmith.knowledge import Knowledge, full_text, load, parse_skill, split_sections
 from siliconsmith.result import MAX_LINE_CHARS, summary_within_limits
 from siliconsmith.server import build_server
+from siliconsmith.tiles import allowed_tiles, tile_size
 from siliconsmith.tools.explain import explain_topic
 
-SKILL_NAMES = ("amaranth-style", "chip-design-loop", "cocotb2-tests", "myhdl-style", "tt-rules")
+SKILL_NAMES = (
+    "amaranth-style",
+    "chip-design-loop",
+    "cocotb2-tests",
+    "debug-drc",
+    "debug-timing",
+    "myhdl-style",
+    "tt-rules",
+)
 GLOSSARY_TERMS = (
     "RTL",
     "HDL",
@@ -70,7 +79,7 @@ pytestmark = pytest.mark.anyio
 # -- the packaged files ---------------------------------------------------------------------------
 
 
-def test_skills_are_the_five_expected() -> None:
+def test_skills_are_the_expected_set() -> None:
     assert tuple(sorted(d.name for d in load().skills)) == SKILL_NAMES
 
 
@@ -107,7 +116,9 @@ def test_docs_glossary_is_the_packaged_glossary() -> None:
 def test_banned_cocotb_names_only_appear_in_the_cocotb_skill_or_docs() -> None:
     # The guard script skips Markdown on purpose; this keeps the old names out of the design
     # skills' code examples (the cocotb skill names them on purpose, in a table).
-    for name in ("amaranth-style", "myhdl-style", "chip-design-loop", "tt-rules"):
+    for name in SKILL_NAMES:
+        if name == "cocotb2-tests":
+            continue
         text = (REPO_ROOT / f"src/siliconsmith/skills/{name}/SKILL.md").read_text(encoding="utf-8")
         assert not re.search(r"BinaryValue|cocotb\.fork|units=", text), name
 
@@ -268,3 +279,89 @@ async def test_explain_tool_over_mcp(tmp_path: Path) -> None:
 async def test_instructions_point_at_the_loop_skill(tmp_path: Path) -> None:
     server = build_server(tmp_path, None)
     assert "explain('chip-design-loop')" in (server.instructions or "")
+
+
+# -- M2-4 debug skills ----------------------------------------------------------------------------
+
+
+def test_explain_serves_the_debug_skills(kb: Knowledge) -> None:
+    for name in ("debug-timing", "debug-drc"):
+        result = explain_topic(kb, name)
+        assert result.ok
+        assert result.details["matched"] is True
+        assert result.details["source"] == f"skills/{name}/SKILL.md"
+        assert result.details["title"] == name
+
+
+def test_debug_skills_use_librelane3_density_and_tt_tiles() -> None:
+    """LibreLane 3 percent name, never the old fraction key as a setting; TT die sizes."""
+    one = tile_size("1x1")
+    two_high = tile_size("1x2")
+    two_square = tile_size("2x2")
+    for name in ("debug-timing", "debug-drc"):
+        text = (REPO_ROOT / f"src/siliconsmith/skills/{name}/SKILL.md").read_text(encoding="utf-8")
+        assert "PL_TARGET_DENSITY_PCT" in text, name
+        assert re.search(r"PL_TARGET_DENSITY(?!_PCT)\s*[:=]", text) is None, name
+        assert f"{one.width_um:.2f}" in text and f"{one.height_um:.2f}" in text, name
+        assert f"{two_high.height_um:.2f}" in text, name
+        assert f"{two_square.width_um:.2f}" in text, name
+        assert "tile_sizes.yaml" in text, name
+        assert "1x1" in text and "tiles" in text, name
+    drc = (REPO_ROOT / "src/siliconsmith/skills/debug-drc/SKILL.md").read_text(encoding="utf-8")
+    for name in allowed_tiles():
+        assert name in drc, name
+
+
+def test_no_skill_assigns_the_old_density_key() -> None:
+    for name in SKILL_NAMES:
+        text = (REPO_ROOT / f"src/siliconsmith/skills/{name}/SKILL.md").read_text(encoding="utf-8")
+        assert re.search(r"PL_TARGET_DENSITY(?!_PCT)\s*[:=]", text) is None, name
+
+
+def test_debug_timing_names_the_usual_fixes(kb: Knowledge) -> None:
+    doc = next(d for d in kb.skills if d.name == "debug-timing")
+    text = full_text(doc)
+    for needle in (
+        "Pipeline a stage",
+        "clock_hz",
+        "tiles",
+        "PL_TARGET_DENSITY_PCT",
+        "WNS",
+        "TNS",
+        "setup",
+        "hold",
+    ):
+        assert needle in text, needle
+    assert "Lowering `clock_hz` does not fix hold" in text
+    headings = {s.heading for s in doc.sections}
+    assert "How to read a timing report" in headings
+    assert "Setup: data too late" in headings
+    assert "Hold: data too soon" in headings
+
+
+def test_debug_drc_names_the_usual_fixes(kb: Knowledge) -> None:
+    doc = next(d for d in kb.skills if d.name == "debug-drc")
+    text = full_text(doc)
+    for needle in (
+        "PL_TARGET_DENSITY_PCT",
+        "tiles",
+        "Magic",
+        "KLayout",
+        "antenna",
+        "GPL-0302",
+        "open_questions",
+    ):
+        assert needle in text, needle
+    assert "Never change `tiles` yourself" in text
+    headings = {s.heading for s in doc.sections}
+    assert "How to read a DRC report" in headings
+    assert "Placement overflow and density" in headings
+
+
+def test_debug_skill_keywords_find_the_playbooks(kb: Knowledge) -> None:
+    timing = explain_topic(kb, "how do I fix a setup violation after layout")
+    assert timing.ok and timing.details["matched"] is True
+    assert timing.details["source"] == "skills/debug-timing/SKILL.md"
+    drc = explain_topic(kb, "how do I fix drc errors after place and route")
+    assert drc.ok and drc.details["matched"] is True
+    assert drc.details["source"] == "skills/debug-drc/SKILL.md"

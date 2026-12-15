@@ -5,7 +5,7 @@
 # permission in OUTPUT-EXCEPTION.md: files this module writes into a user's
 # project, and the text it copies into them, may be used under Apache-2.0.
 
-"""MCP server (stdio), built on the MCP Python SDK v2 `MCPServer` class."""
+"""MCP server (stdio or streamable HTTP), built on the MCP Python SDK v2 `MCPServer` class."""
 
 from __future__ import annotations
 
@@ -17,9 +17,17 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from mcp.server import MCPServer
+from starlette.types import ASGIApp
 
 from siliconsmith._version import __version__
 from siliconsmith.context import ServerContext
+from siliconsmith.http import (
+    DEFAULT_HTTP_PORT,
+    HttpConfigError,
+    http_app,
+    resolve_http_token,
+    run_http,
+)
 from siliconsmith.runners.base import Runner
 from siliconsmith.runners.docker import DockerRunner, image_name
 from siliconsmith.tools import register_all
@@ -102,10 +110,67 @@ def build_server(
     return server
 
 
+def build_http_app(
+    server: MCPServer,
+    *,
+    host: str,
+    port: int,
+    token: str | None = None,
+    allowed_hosts: Sequence[str] | None = None,
+    allowed_origins: Sequence[str] | None = None,
+) -> ASGIApp:
+    """Streamable HTTP app for `server`. Used by the CLI and by the Origin-check tests."""
+    return http_app(
+        server,
+        host=host,
+        port=port,
+        token=token,
+        allowed_hosts=allowed_hosts,
+        allowed_origins=allowed_origins,
+    )
+
+
 def main(argv: Sequence[str] | None = None, prog: str = "siliconsmith server") -> int:
     parser = argparse.ArgumentParser(prog=prog, description="Siliconsmith MCP server")
     parser.add_argument("--root", help="directory that holds project directories")
     parser.add_argument("--default-frontend", choices=FRONTENDS, help="default HDL front end")
+    parser.add_argument(
+        "--transport",
+        choices=("stdio", "http"),
+        default="stdio",
+        help="stdio (default) or streamable HTTP",
+    )
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="HTTP bind address (default 127.0.0.1; non-loopback needs a bearer token)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=DEFAULT_HTTP_PORT,
+        help=f"HTTP port (default {DEFAULT_HTTP_PORT})",
+    )
+    parser.add_argument("--token", help="bearer token required on every HTTP request")
+    parser.add_argument(
+        "--token-file",
+        type=Path,
+        help="read the bearer token from this file (mutually exclusive with --token)",
+    )
+    parser.add_argument(
+        "--allowed-host",
+        action="append",
+        default=[],
+        dest="allowed_hosts",
+        help="Host header to accept (repeatable); required for a non-loopback bind",
+    )
+    parser.add_argument(
+        "--allowed-origin",
+        action="append",
+        default=[],
+        dest="allowed_origins",
+        help="Origin header to accept (repeatable); a foreign Origin is always refused",
+    )
     args = parser.parse_args(argv)
     # Logs go to stderr: stdout carries the MCP stdio transport.
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(message)s")
@@ -114,7 +179,24 @@ def main(argv: Sequence[str] | None = None, prog: str = "siliconsmith server") -
     except RootError as exc:
         parser.error(str(exc))
     logger.info("siliconsmith %s using root %s", __version__, root)
-    build_server(root, args.default_frontend).run("stdio")
+    mcp = build_server(root, args.default_frontend)
+    if args.transport == "stdio":
+        mcp.run("stdio")
+        return 0
+    try:
+        token = resolve_http_token(args.token, args.token_file)
+        app = build_http_app(
+            mcp,
+            host=args.host,
+            port=args.port,
+            token=token,
+            allowed_hosts=args.allowed_hosts,
+            allowed_origins=args.allowed_origins,
+        )
+    except HttpConfigError as exc:
+        parser.error(str(exc))
+    logger.info("streamable HTTP on http://%s:%s/mcp", args.host, args.port)
+    run_http(app, args.host, args.port)
     return 0
 
 
