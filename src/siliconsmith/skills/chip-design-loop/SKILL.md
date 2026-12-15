@@ -198,4 +198,5 @@ The owner approves the spec, from a terminal, with `siliconsmith approve`. It is
 
 ## What done looks like
 
-`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. `export_tt` can write a Tiny Tapeout-shaped folder, but that is not a tapeout: say so rather than implying the chip is ready to submit. When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Submitting to a shuttle is always done by the owner by hand.
+`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. `export_tt` can write a Tiny Tapeout-shaped folder, but that is not a tapeout: say so rather than implying the chip is ready to submit.
+When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Submitting to a shuttle is always done by the owner by hand.
