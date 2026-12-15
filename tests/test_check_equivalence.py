@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from conftest import REPO_ROOT
 from mcp.server.mcpserver.exceptions import ToolError
 from test_synthesize import NETLIST, SynthRunner, make, outcome, synth_part, worker_result
 
@@ -103,9 +104,41 @@ def test_equivalent_is_the_only_ok(tmp_path: Path) -> None:
     assert not list((project.dir / "build" / ".ss").glob("*"))
     ((verb, request, run_project, timeout),) = runner.calls
     assert (verb, run_project) == ("equiv", project.dir)
-    assert timeout == 900.0 + 300.0 + 60.0 == tool.EQUIV_TIMEOUT_S
+    # The worker grows the 300 s check deadline with cell count (up to 600 s); the container
+    # call must cover synthesis plus that grown deadline.
+    assert timeout == 900.0 + 600.0 + 60.0 == tool.EQUIV_TIMEOUT_S
     assert request["timeout_s"] == 900.0 and request["equiv_deadline_s"] == 300.0
     assert request["clock_period_ns"] == 100 and request["frontend"] == "verilog"
+    assert result.details["limits"]["per_step_s"] == 120.0
+    assert result.details["limits"]["total_s"] == 300.0
+    assert "120" in result.summary and "300" in result.summary
+
+
+def test_the_tool_names_the_grown_proof_budget(tmp_path: Path) -> None:
+    """#68: if the budget grows with cell count, the tool output says what it used."""
+    equiv = equiv_part(budget_s=140.0, deadline_s=600.0)
+    result, _, _ = run_tool(tmp_path, equiv)
+    assert result.ok
+    assert result.details["limits"] == {"per_step_s": 140.0, "total_s": 600.0}
+    assert result.details["budget_s"] == 140.0 and result.details["deadline_s"] == 600.0
+    assert "140" in result.summary and "600" in result.summary
+    assert "per Yosys call" in result.summary
+
+
+def test_a_time_limit_names_the_grown_budget(tmp_path: Path) -> None:
+    equiv = equiv_part(
+        "not_proven",
+        reason="time_limit",
+        message="The induction proof ran out of time. This is NOT a pass.",
+        time_limit_hit=True,
+        budget_s=200.0,
+        deadline_s=600.0,
+        stage1={"status": "timeout", "proven": 0, "unproven": 4},
+    )
+    result, _, _ = run_tool(tmp_path, equiv)
+    assert not result.ok
+    assert "200" in result.summary and "600" in result.summary
+    assert result.details["limits"] == {"per_step_s": 200.0, "total_s": 600.0}
 
 
 def test_k_induction_is_named(tmp_path: Path) -> None:
@@ -451,7 +484,7 @@ def test_a_killed_container_is_a_timeout_and_not_a_pass(tmp_path: Path) -> None:
     ctx, project = make(tmp_path, runner)
     result = tool.check_equivalence(ctx, "chip")
     assert not result.ok and result.details["stage"] == "timeout"
-    assert NOT_A_PASS in result.summary and "1260 s" in result.summary
+    assert NOT_A_PASS in result.summary and "1560 s" in result.summary
     assert load_ledger(project.dir).ledger.runs[-1].stage == "timeout"
 
 
@@ -490,3 +523,40 @@ def test_the_description_says_what_is_and_is_not_checked() -> None:
         "seconds for a small design",
     ):
         assert phrase in text, phrase
+
+
+def _plain(text: str) -> str:
+    """Markdown backticks and Python line-continuations out of the way for a phrase search."""
+    return text.replace("`", "").replace("\\", "")
+
+
+def test_the_not_detected_list_is_the_same_in_all_five_places() -> None:
+    """#70: DESCRIPTION, chip-design-loop, beginner guide, PLAN and ISSUES name the same gaps."""
+    docs = {
+        "DESCRIPTION": tool.DESCRIPTION,
+        "skill": (REPO_ROOT / "src/siliconsmith/skills/chip-design-loop/SKILL.md").read_text(),
+        "beginner": (REPO_ROOT / "docs/beginner-guide.md").read_text(),
+        "PLAN": (REPO_ROOT / "PLAN.md").read_text(),
+        "ISSUES": (REPO_ROOT / "ISSUES.md").read_text(),
+    }
+    phrases = (
+        "exactly 32 bits",
+        "W - 1",
+        "W * 2",
+        "32'hffff_ffff",
+        "unsigned in Icarus",
+        "$dimensions",
+        "enum item",
+        "$signed",
+        "constant function's case",
+        "declared narrower",
+        "select outside the range inside a constant function",
+        "as wide as",
+    )
+    for name, text in docs.items():
+        plain = _plain(text)
+        for phrase in phrases:
+            assert phrase in plain, f"{name} is missing {phrase!r}"
+        # the integer-loop case is the width of the start, not sign-extension of the start
+        assert "extends a narrower sized loop start" not in plain, name
+        assert "narrower than its integer variable with the top bit set" not in plain, name

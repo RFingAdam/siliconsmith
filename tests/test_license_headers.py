@@ -172,6 +172,7 @@ GENERATOR_MODULES = [
     "install_skills.py",
     "plugin.py",
     "mcp_skills.py",
+    "acoustic/spice.py",
 ]
 
 

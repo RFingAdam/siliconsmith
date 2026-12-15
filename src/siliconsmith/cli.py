@@ -32,7 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
     # `server` is dispatched in main() before parsing, so its own options stay in server.py.
     sub.add_parser(
-        "server", help="run the MCP server over stdio (see `siliconsmith server --help`)"
+        "server",
+        help="run the MCP server over stdio or streamable HTTP (see `siliconsmith server --help`)",
     )
     install = sub.add_parser(
         "install-skills",
