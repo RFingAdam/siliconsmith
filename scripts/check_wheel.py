@@ -22,6 +22,8 @@ REQUIRED_SKILLS = (
     "amaranth-style",
     "myhdl-style",
     "cocotb2-tests",
+    "debug-timing",
+    "debug-drc",
 )
 REQUIRED_FILES = (
     *(f"siliconsmith/skills/{name}/SKILL.md" for name in REQUIRED_SKILLS),
