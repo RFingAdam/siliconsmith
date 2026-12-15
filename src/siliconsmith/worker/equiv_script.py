@@ -17,7 +17,10 @@ orchestration is in `equiv.py`. Stdlib only: this runs in the container.
    initial values removed). The
    netlist side ("gate") is read from the netlist FILE the synthesis wrote. Both sides refuse
    what the proof cannot model (see the `GUARD_*` blocks). `equiv_make` pairs signals by name,
-   `equiv_simple -seq 5` and `equiv_induct -seq 5` prove the induction step.
+   and `equiv_simple -seq 5` and `equiv_induct -seq 5` prove the induction step. Do not add
+   `equiv_struct` here: on YoWASP it stretches every check (the integration job cannot finish)
+   and still leaves a `fsm` one-hot recode as `unproven_points`. Do not pass
+   `equiv_make -encfile`: gold recodes with the production `fsm` pass, so widths already match.
 2. If the RTL has initial values: the state check. The RTL with them against the RTL without
    them, compared on every register after the one reset cycle (cycle 2). Equal state at cycle 2
    means the initial values change nothing afterwards, with no cycle limit. If some register
