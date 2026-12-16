@@ -6,7 +6,7 @@ This guide is for someone who knows RF and analog hardware well and is new to di
 
 Siliconsmith is a small program (an MCP server) that your AI coding agent starts and talks to. It gives the agent tools to create a chip project, write a spec, write tests, write the design, and run checks on it. All the open-source chip tools run inside one pinned Docker image, so you only need Docker and Python on your machine.
 
-The target is [Tiny Tapeout](https://tinytapeout.com/): a program that puts many small digital designs on one shared chip. Today Siliconsmith takes a design as far as passing simulation, turning into real gates (synthesis), passing the same tests on those gates (gate-level simulation) and proving the gates match the RTL as Yosys reads it (equivalence). Layout (M2) and the export to a submission repo (M3) come next.
+The target is [Tiny Tapeout](https://tinytapeout.com/): a program that puts many small digital designs on one shared chip. Today Siliconsmith takes a design as far as passing simulation, turning into real gates (synthesis), passing the same tests on those gates (gate-level simulation) and proving the gates match the RTL as Yosys reads it (equivalence). `export_tt` can write a Tiny Tapeout-shaped folder at `export/tt/` (and CI runs Tiny Tapeout's own checks on the counter); that is not a tapeout. Layout (M2) is not built yet. You still submit by hand.
 
 ## The loop in plain English
 
@@ -36,7 +36,7 @@ You can ask the agent for an explanation at any time: the `explain` tool answers
 | Requirement coverage | Every requirement has at least one passing test that says it covers it. | That the tests are strong enough. A weak test still counts. |
 | Spec approval | You read the spec and accepted it. This is your step. | Nothing technical. |
 
-Not available yet: **place and route**, **DRC**, **LVS**, **timing closure** (**slack**, **setup and hold**), and the Tiny Tapeout export. A design that passes today's checks is a good simulated design, not working silicon.
+Not available yet: **place and route**, **DRC**, **LVS** and **timing closure** (**slack**, **setup and hold**). `export_tt` writes a Tiny Tapeout-shaped folder; it does not order or submit. A design that passes today's checks is a good simulated design, not working silicon.
 
 ## From RTL to gates
 
@@ -124,9 +124,9 @@ Siliconsmith's own tools cannot write this file; `status` rebuilds it from the r
 
 The spec approval is yours. When you have read `spec.yaml` and agree, run `siliconsmith approve <project folder>` in a terminal. It asks you to confirm. This is a convention based on honest use, not a lock: an agent that has its own shell could run the command, and the skills tell it not to. The approval records the spec's hash, so it applies to that version of the spec.
 
-## How a Tiny Tapeout submission works (later)
+## How a Tiny Tapeout submission works
 
-When the later milestones land, Siliconsmith will produce a repository that is ready for Tiny Tapeout. You then submit it, by hand, on the Tiny Tapeout website, pick a **shuttle**, and pay. Siliconsmith never orders or pays for anything. Prices, closing dates and slots change, so check [tinytapeout.com](https://tinytapeout.com/) when you decide. A digital **tile** is small (about a thousand gates), so start with something modest, such as a counter, a state machine or a shift register.
+`export_tt` (or `siliconsmith export-tt`) writes a Tiny Tapeout-shaped folder at `export/tt/` from `spec.yaml`. Layout is not built yet, so this is not a finished chip. When you do submit, you push that folder, pick a **shuttle** and pay on the Tiny Tapeout website yourself. Siliconsmith never orders or pays for anything. Prices, closing dates and slots change, so check [tinytapeout.com](https://tinytapeout.com/) when you decide. A digital **tile** is small (about a thousand gates), so start with something modest, such as a counter, a state machine or a shift register.
 
 Two honest limits: a working 2.4 GHz radio, such as a Bluetooth transceiver, is not realistic on any Tiny Tapeout tile, digital or analog (the sky130 RF models are limited, the pads and package are not made for GHz signals, and the area is tiny); small analog blocks such as an oscillator, VCO or LNA are the realistic targets of the later analog track. SAW and BAW filters have no open fabrication path in this project.
 

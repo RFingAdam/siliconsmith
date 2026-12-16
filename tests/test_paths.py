@@ -284,7 +284,6 @@ def test_paths_lock_is_exclusive(proj: Path) -> None:
         ("amaranth", "spec.yaml", "spec"),
         ("verilog", "test/test.py", "test"),
         ("verilog", "test/sub/test_more.py", "test"),
-        ("myhdl", "docs/info.md", "doc"),
         ("myhdl", "docs/notes/design.md", "doc"),
     ],
 )
@@ -308,6 +307,7 @@ def test_paths_allow_list_accepts(frontend: str, rel: str, category: str) -> Non
         ("verilog", "test/sitecustomize.py", "sitecustomize"),
         ("amaranth", "hdl/usercustomize.py", "usercustomize"),
         ("verilog", "docs/verification.md", "generated"),
+        ("verilog", "docs/info.md", "spec.yaml"),
         ("verilog", "siliconsmith.toml", "written once"),
         ("verilog", "info.yaml", "create_project"),
         ("verilog", "build/out.py", "build"),

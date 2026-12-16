@@ -143,10 +143,11 @@ def test_wheel_requires_every_skill_and_the_glossary(
     for name in mod.REQUIRED_SKILLS:
         assert f"siliconsmith/skills/{name}/SKILL.md" in expected
     assert "siliconsmith/skills/glossary.md" in expected
+    assert "siliconsmith/tt.lock" in expected
     wheel = tmp_path / "w.whl"
     with zipfile.ZipFile(wheel, "w") as zf:
         zf.writestr("siliconsmith/__init__.py", "")
-    assert len(mod.missing_from_wheel(expected, wheel)) == 1 + len(mod.REQUIRED_SKILLS)
+    assert len(mod.missing_from_wheel(expected, wheel)) == 2 + len(mod.REQUIRED_SKILLS)
 
 
 def test_wheel_license_problems(tmp_path: Path, load_script: Any) -> None:

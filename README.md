@@ -14,9 +14,10 @@ tests on two simulators, maps the design to sky130 standard cells (a gate netlis
 same tests on those gates and proves the gates match the design. You read the spec and approve it.
 
 **Status (0.1.0.dev0, early):** today a design goes from a one-line idea to a tested sky130 gate
-netlist that is checked against the design. It cannot make a chip yet: layout (M2) and the Tiny Tapeout export (M3) are not built, so
-there is nothing to submit. When they land, you will submit and pay on the Tiny Tapeout site
-yourself; Siliconsmith never does. [Full status](#status).
+netlist that is checked against the design. It cannot make a chip yet: layout (M2) is not built.
+`export_tt` can write a Tiny Tapeout-shaped folder, and CI runs Tiny Tapeout's own checks on the
+counter, but you still submit and pay on the Tiny Tapeout site yourself; Siliconsmith never does.
+[Full status](#status).
 
 ## What is this?
 
@@ -332,7 +333,7 @@ says what you want, run `siliconsmith approve <project folder>`.
 
 ## Tools
 
-The server offers 18 tools today.
+The server offers 19 tools today.
 
 | Tool | What it does |
 | --- | --- |
@@ -349,6 +350,7 @@ The server offers 18 tools today.
 | `synthesize` | Builds the design from sky130 standard cells with Yosys, following the LibreLane 3.0.14 recipe that Tiny Tapeout uses. Reports cells (flip-flops vs logic), area, top cell types and an estimated tile utilization. Catches loops, double drivers, undriven outputs, cells Tiny Tapeout forbids, and designs far too big for the tile. |
 | `check_equivalence` | Proves that the sky130 gates do what the RTL does, as Yosys reads it. A difference names the output bit and clock cycle; "not proven" says why and is never a pass. It refuses, by name and line, the common constructs that a simulator and synthesis read differently, so run gate-level simulation as well. |
 | `check_mutation` | Injects faults (Yosys `mutate`) into the core and reruns the cocotb tests. `ok` is true only when the original tests pass and they catch at least 70% of the scored sample. Survivors are named so the tests can be strengthened. |
+| `export_tt` | Writes a Tiny Tapeout repo to `export/tt/` (fixed path, no `repo_dir`). `info.yaml` and `docs/info.md` come from `spec.yaml`. Never orders or submits a shuttle; you push by hand. |
 | `job_status` | Polls a long-running detached job (layout, later) by `job_id`. The start call returns at once; this still works after the MCP server restarts. |
 | `job_wait` | Waits on a job and sends progress notifications so the client does not time out. Returns after 60 s by default if the job is still running; call it again. |
 | `job_cancel` | Stops a detached job (`docker kill`) and records cancelled. |
@@ -362,6 +364,7 @@ The server offers 18 tools today.
 | `siliconsmith-mcp [--root DIR] [--default-frontend FE]` | Runs the MCP server over stdio. `siliconsmith server` is the same thing. Add `--transport http` for Streamable HTTP on `http://127.0.0.1:8000/mcp` (loopback unless a bearer token is set with `--token`, `--token-file`, or `SILICONSMITH_HTTP_TOKEN`; a non-loopback bind also needs `--allowed-host`). |
 | `siliconsmith status <project folder>` | Prints the validation table and writes `docs/verification.md`. |
 | `siliconsmith approve <project folder>` | You approve `spec.yaml`. It shows the requirements, asks you to type `approve`, and records your git `user.name` and the spec's hash in the ledger. It needs a terminal. |
+| `siliconsmith export-tt <project folder>` | Writes a Tiny Tapeout repo to `export/tt/`. Same as the `export_tt` tool. Never orders or submits. |
 | `siliconsmith install-skills --client claude\|codex\|cursor [--user]` | Copies the packaged `SKILL.md` playbooks into that agent's skills folder. |
 | `siliconsmith --version` | Prints the version. |
 
