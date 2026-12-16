@@ -783,8 +783,8 @@ def test_bring_up_is_the_owners_step(tmp_path: Path) -> None:
     assert "Owner step" in got["bring_up"].evidence
     assert "unverified" in got["bring_up"].evidence.lower()
     assert "bring_up" not in TOOL_MODULES
-    assert "export_tt" not in TOOL_MODULES
     assert "record_bringup" not in TOOL_MODULES
+    assert "export_tt" in TOOL_MODULES
 
 
 # -- gate-level simulation ----------------------------------------------------------------
