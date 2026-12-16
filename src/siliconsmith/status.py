@@ -503,7 +503,7 @@ def _bring_up(_f: _Facts) -> tuple[State, str, str | None]:
     # No MCP tool and no ledger record can mark this pass (do not fake silicon results).
     return (
         "not_run",
-        "Owner step: run microcotb tests on the demo board; unverified until hardware",
+        "Owner step: unverified",
         None,
     )
 
