@@ -1,0 +1,38 @@
+"""Load the adapted tests and run them on the Tiny Tapeout demo board.
+
+This file is {unverified}. Silicon bring-up is the owner's step. Siliconsmith never
+orders a shuttle, never pays, and never records a pass for this step.
+
+microcotb is imported unmodified (LGPL-2.1). This script is meant for the demo board
+firmware, which already ships microcotb; on a desktop you can `pip install -r requirements.txt`.
+"""
+
+from __future__ import annotations
+
+
+def main() -> None:
+    import microcotb as cocotb
+    import ttboard.cocotb.dut
+    from ttboard.demoboard import DemoBoard
+    from ttboard.mode import RPMode
+
+    import test_{name} as bringup_tests  # noqa: F401  # registers @cocotb.test
+
+    tt = DemoBoard.get()
+    design_name = "tt_um_{name}"
+    design = getattr(tt.shuttle, design_name, None)
+    if design is None:
+        raise RuntimeError(
+            f"{{design_name}} is not on this shuttle. Select your project in the Tiny Tapeout "
+            "Commander first. This script does not submit or pay for anything."
+        )
+    design.enable()
+    if tt.mode != RPMode.ASIC_RP_CONTROL:
+        tt.mode = RPMode.ASIC_RP_CONTROL
+
+    runner = cocotb.get_runner()
+    runner.test(ttboard.cocotb.dut.DUT("{name}"))
+
+
+if __name__ == "__main__":
+    main()

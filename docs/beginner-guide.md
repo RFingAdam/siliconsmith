@@ -126,12 +126,15 @@ The spec approval is yours. When you have read `spec.yaml` and agree, run `silic
 
 ## How a Tiny Tapeout submission works
 
-`export_tt` (or `siliconsmith export-tt`) writes a Tiny Tapeout-shaped folder at `export/tt/` from `spec.yaml`. Layout is not built yet, so this is not a finished chip. When you do submit, you push that folder, pick a **shuttle** and pay on the Tiny Tapeout website yourself. Siliconsmith never orders or pays for anything. Prices, closing dates and slots change, so check [tinytapeout.com](https://tinytapeout.com/) when you decide. A digital **tile** is small (about a thousand gates), so start with something modest, such as a counter, a state machine or a shift register.
+`export_tt` (or `siliconsmith export-tt`) writes a Tiny Tapeout-shaped folder at `export/tt/` from `spec.yaml`, including a `bringup/` folder of microcotb tests for the **demo board**. Layout is not built yet, so this is not a finished chip. When you do submit, you push that folder, pick a **shuttle** and pay on the Tiny Tapeout website yourself. Siliconsmith never orders or pays for anything. Prices, closing dates and slots change, so check [tinytapeout.com](https://tinytapeout.com/) and the [calculator](https://app.tinytapeout.com/calculator) when you decide. The [shuttle guide](shuttle-guide.md) walks through picking a run. A digital **tile** is small (about a thousand gates), so start with something modest, such as a counter, a state machine or a shift register.
+
+The bring-up tests are **unverified until you run them on the real chip**. Silicon bring-up stays your step; no Siliconsmith tool records a pass for it.
 
 Two honest limits: a working 2.4 GHz radio, such as a Bluetooth transceiver, is not realistic on any Tiny Tapeout tile, digital or analog (the sky130 RF models are limited, the pads and package are not made for GHz signals, and the area is tiny); small analog blocks such as an oscillator, VCO or LNA are the realistic targets of the later analog track. SAW and BAW filters have no open fabrication path in this project.
 
 ## Where to look next
 
 - [Glossary](glossary.md): every term used here, with RF comparisons.
-- The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `debug-timing` and `debug-drc`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist.
+- The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `tt-bringup`, `debug-timing` and `debug-drc`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist.
+- [Shuttle guide](shuttle-guide.md): how you pick a Tiny Tapeout run and pay by hand.
 - [README](../README.md): install and agent setup.

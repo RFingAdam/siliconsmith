@@ -26,6 +26,7 @@ SKILL_NAMES = (
     "debug-drc",
     "debug-timing",
     "myhdl-style",
+    "tt-bringup",
     "tt-rules",
 )
 GLOSSARY_TERMS = (
@@ -61,6 +62,8 @@ GLOSSARY_TERMS = (
     "Tile",
     "Shuttle",
     "Tiny Tapeout",
+    "Demo board",
+    "microcotb",
     "Waveform",
     "Spec",
     "Requirement coverage",

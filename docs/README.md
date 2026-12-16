@@ -6,8 +6,8 @@
    agent.
 2. [Beginner guide](beginner-guide.md): the design loop in plain English, what each check proves
    and does not prove, synthesis and gate-level simulation explained, and your own steps
-   (approving the spec, and later submitting by hand).
-3. [Glossary](glossary.md): 44 terms with RF comparisons. Keep it open alongside the beginner
+   (approving the spec, and submitting by hand).
+3. [Glossary](glossary.md): 50 terms with RF comparisons. Keep it open alongside the beginner
    guide and the demos. The `explain` tool serves the same text to your agent.
 4. [Recorded demos](demos/README.md): real agent sessions, start to finish, with how they are
    isolated and verified and a list of every attempt.
@@ -19,6 +19,7 @@
 | Document | What it is for |
 | --- | --- |
 | [Beginner guide](beginner-guide.md) | For engineers who know RF and analog hardware and are new to digital design. |
+| [Shuttle guide](shuttle-guide.md) | How you pick a Tiny Tapeout run, pay by hand, and run bring-up tests on the demo board. |
 | [Glossary](glossary.md) | Plain-English meanings of the chip-design and Tiny Tapeout terms Siliconsmith uses. |
 | [Recorded demos](demos/README.md) | Headless Claude Code sessions that design a counter with only Siliconsmith's tools. |
 | [PLAN.md](../PLAN.md) | The architecture, the [threat model and sandbox](../PLAN.md#51-threat-model-and-sandbox), the [validation sequence](../PLAN.md#57-validation-sequence), and every milestone with its acceptance criteria. |
@@ -33,7 +34,7 @@
 
 ## The skills the agent reads
 
-The agent gets its guidance from seven skills, served through the `explain` tool. You can read
+The agent gets its guidance from eight skills, served through the `explain` tool. You can read
 them here too:
 
 - [chip-design-loop](../src/siliconsmith/skills/chip-design-loop/SKILL.md): the whole loop. The
@@ -45,6 +46,8 @@ them here too:
 - [myhdl-style](../src/siliconsmith/skills/myhdl-style/SKILL.md): writing designs in MyHDL 0.11.
 - [cocotb2-tests](../src/siliconsmith/skills/cocotb2-tests/SKILL.md): writing cocotb 2.1 tests,
   including how to convert cocotb 1.x examples.
+- [tt-bringup](../src/siliconsmith/skills/tt-bringup/SKILL.md): ClockCycles tests for the demo
+  board, microcotb, and the owner's shuttle step.
 - [debug-timing](../src/siliconsmith/skills/debug-timing/SKILL.md): how to read a layout timing
   report (WNS, TNS, worst paths) and the usual fixes.
 - [debug-drc](../src/siliconsmith/skills/debug-drc/SKILL.md): how to read Magic and KLayout DRC

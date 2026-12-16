@@ -27,7 +27,7 @@ Real flip-flops start unknown (`x`) until reset has run. So drive every input fr
 
 ## Waiting and sampling
 
-- `await ClockCycles(dut.clk, n)` waits for n rising edges.
+- `await ClockCycles(dut.clk, n)` waits for n rising edges. Use this in requirement tests, not `Timer`. ClockCycles is N edges, so the same test also runs on the Tiny Tapeout demo board at a slower clock (`export_tt` writes a microcotb script; see `explain('tt-bringup')`).
 - `await RisingEdge(dut.clk)` and `await FallingEdge(dut.clk)` wait for one edge.
 - `await ReadOnly()` waits until the signals have settled in the current time step; you may read but not write until time moves on. Use `RisingEdge` then `ReadOnly` to read a register's value after the edge.
 - Change inputs on the falling edge and read after the rising edge. Then the result does not depend on how a simulator orders events at the rising edge, and Icarus and Verilator agree.

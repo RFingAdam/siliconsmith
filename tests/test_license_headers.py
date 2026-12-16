@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from siliconsmith.bringup import render_bringup_files
 from siliconsmith.project import FRONTENDS
 from siliconsmith.scaffold import create_project
 from siliconsmith.worker import emit
@@ -168,6 +169,7 @@ GENERATOR_MODULES = [
     "wrapper.py",
     "status.py",
     "jobs.py",
+    "bringup.py",
     "tt_sync.py",
     "tt_docs.py",
     "tt_export.py",
@@ -213,3 +215,20 @@ def test_generated_wrapper_and_core_header_are_apache() -> None:
     ports = {port: direction for port, (direction, _) in TT_PORTS.items()}
     assert _licenses(generate_wrapper("chip", ports, "Ada Lovelace")) == [APACHE]
     assert _licenses(emit._core_header("Ada Lovelace", "chip")) == [APACHE]
+
+
+def test_generated_bringup_files_are_apache() -> None:
+    source = (
+        "import cocotb\n"
+        "from cocotb.triggers import ClockCycles\n"
+        "@cocotb.test()\n"
+        "async def test_a(dut):\n"
+        "    '''Covers: R1'''\n"
+        "    await ClockCycles(dut.clk, 2)\n"
+    )
+    export = render_bringup_files(
+        name="chip", author="Ada Lovelace", sources={"test/test.py": source}
+    )
+    for rel, text in export.files.items():
+        if rel.endswith(".py"):
+            assert _licenses(text) == [APACHE], rel

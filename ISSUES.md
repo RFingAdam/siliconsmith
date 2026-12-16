@@ -365,7 +365,12 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 - Requirement tests use `ClockCycles`, not absolute `Timer` delays, so they also work at the board's slower clocks.
 - The shuttle guide is plain English and never orders or submits anything; prices and dates point at TT's own pages.
 - microcotb is LGPL-2.1 according to its repository's `LICENSE` (checked 2026-11-11); verify it again from the official repo when it is added and record it in `THIRD_PARTY_LICENSES.md`. Exported repos import it unmodified; our package does not.
-Acceptance criteria are finalized in the milestone's plan-mode pass.
+**Acceptance criteria**
+- [x] `siliconsmith.bringup.render_bringup_files` (what `export_tt` will write) generates a microcotb bring-up tree from pin-level tests, marked "unverified until run on hardware". *Proof:* `tests/test_bringup.py`.
+- [x] Silicon bring-up stays an owner step: `status` shows `not_run` and no MCP tool records a pass. *Proof:* `test_bring_up_is_the_owners_step`.
+- [x] Requirement tests that use `Timer` are warned on `write_test` and skipped by the generator; ClockCycles tests are adapted. *Proof:* `test_timer_is_rejected` and `test_write_test_warns_on_timer`.
+- [x] Shuttle guide is plain English, never orders or submits, and points prices and dates at Tiny Tapeout's pages. *Proof:* `tests/test_shuttle_guide.py`.
+- [x] microcotb is recorded in `THIRD_PARTY_LICENSES.md` as LGPL-2.1 (rechecked 2026-12-13). Our package does not import it; generated files import it unmodified. *Proof:* `test_package_does_not_import_microcotb` and `test_exported_files_import_microcotb_unmodified`.
 
 ## [M3-6] Distribution: Claude Code plugin, install-skills CLI, MCP prompts/resources
 **Labels:** `track:digital` `milestone:M3` `skills` `mcp`

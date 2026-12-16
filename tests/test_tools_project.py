@@ -383,6 +383,27 @@ async def test_write_test_without_valid_spec_skips_id_check(
     assert "not checked" in data["summary"]
 
 
+async def test_write_test_warns_on_timer(tmp_path: Path, server_client: Client) -> None:
+    code = (
+        "import cocotb\n"
+        "from cocotb.triggers import Timer\n"
+        "@cocotb.test()\n"
+        "async def test_a(dut):\n"
+        "    '''Covers: R1'''\n"
+        "    await Timer(10, unit='ns')\n"
+    )
+    async with server_client as client:
+        await call(client, "create_project", name="adder", **ARGS)
+        await call(client, "write_spec", project="adder", content=SPEC)
+        data = await call(client, "write_test", project="adder", path="test/test.py", content=code)
+    assert data["ok"]
+    warnings = data["details"]["wait_warnings"]
+    assert data["details"]["wait_warnings_total"] == 1
+    assert any("Timer" in w and "ClockCycles" in w for w in warnings)
+    assert "Warning:" in data["summary"] and "Timer" in data["summary"]
+    assert not any("import" in w.lower() and "ran" in w.lower() for w in warnings)
+
+
 async def test_write_test_syntax_error_keeps_the_syntax_report(server_client: Client) -> None:
     async with server_client as client:
         await call(client, "create_project", name="adder", **ARGS)

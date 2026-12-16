@@ -22,6 +22,7 @@ REQUIRED_SKILLS = (
     "amaranth-style",
     "myhdl-style",
     "cocotb2-tests",
+    "tt-bringup",
     "debug-timing",
     "debug-drc",
 )

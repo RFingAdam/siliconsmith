@@ -209,5 +209,5 @@ It does not prove the design is right, only that these tests notice these faults
 
 ## What done looks like
 
-`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation, Equivalence and Weak-test check as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. `export_tt` can write a Tiny Tapeout-shaped folder, but that is not a tapeout: say so rather than implying the chip is ready to submit.
+`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation, Equivalence and Weak-test check as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. `export_tt` can write a Tiny Tapeout-shaped folder (microcotb tests stay unverified until run on hardware), but that is not a tapeout: say so rather than implying the chip is ready to submit.
 When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Submitting to a shuttle is always done by the owner by hand.

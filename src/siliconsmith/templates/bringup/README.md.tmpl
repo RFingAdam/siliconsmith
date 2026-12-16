@@ -1,0 +1,52 @@
+# Demo-board bring-up for `{name}`
+
+**This script is {unverified}.** A passing simulation is not a working chip. Silicon
+bring-up is the owner's step. Siliconsmith never orders a shuttle, never pays, and never
+records a pass for this row of the validation table.
+
+These files were generated from the pin-level cocotb tests so you can run the same checks on
+the real Tiny Tapeout chip, using [microcotb]({microcotb_repo}) (cocotb-style tests on the
+demo board). microcotb is {microcotb_license}; the exported repo imports it unmodified.
+Siliconsmith's own package does not import it.
+
+## Adapted tests
+
+{adapted}
+
+Skipped (Timer waits, or the file did not parse). Rewrite those tests with `ClockCycles`
+before they can run on the board:
+
+{skipped}
+
+## What you need
+
+1. The chip on a Tiny Tapeout **devkit** (demo board + breakout). See
+   [What is a 'devkit'?](https://tinytapeout.com/faq/).
+2. The [demo-board firmware](https://github.com/TinyTapeout/tt-micropython-firmware), which
+   already includes microcotb. Or, on a desktop attached to the board,
+   `pip install -r requirements.txt` (microcotb {microcotb_version}, unmodified).
+3. Your project selected in the Tiny Tapeout Commander (`tt_um_{name}`).
+
+## How to run
+
+Copy this `bringup/` folder onto the demo board (or keep it next to the firmware). In a
+REPL on the board:
+
+```
+import run
+run.main()
+```
+
+The tests wait with `ClockCycles`, not absolute `Timer` delays, so the same edge counts work
+at the board's slower clocks. The generated `Clock` period is 10 us (100 kHz), which is what
+Tiny Tapeout's own factory tests use.
+
+If a test fails on the chip after it passed in simulation, that is a real silicon finding:
+tell the owner. Do not edit the test to hide it.
+
+## Shuttle and payment
+
+Picking a shuttle, submitting, and paying are always done by the owner, by hand, on Tiny
+Tapeout's own site. Start at [tinytapeout.com](https://tinytapeout.com/) and check prices on
+the [official calculator](https://app.tinytapeout.com/calculator). See the Siliconsmith
+[shuttle guide](https://github.com/RFingAdam/siliconsmith/blob/main/docs/shuttle-guide.md).
