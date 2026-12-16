@@ -234,6 +234,7 @@ async def test_write_rejects_unsafe_and_forbidden_paths(
             ("write_rtl", "siliconsmith.toml"),
             ("write_rtl", "info.yaml"),
             ("write_rtl", "docs/verification.md"),
+            ("write_rtl", "docs/info.md"),
             ("write_rtl", ".github/workflows/x.md"),
             ("write_test", "test/Makefile"),
             ("write_test", "test/conftest.py"),

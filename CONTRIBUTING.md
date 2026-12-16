@@ -62,6 +62,10 @@ Set `SILICONSMITH_IMAGE` to test against an image with another name.
   smoke-tests `linux/amd64` and `linux/arm64` natively on pull requests, and on `main` publishes
   a multi-arch `ctx-<h>` tag plus a corresponding-source OCI image
   (`ghcr.io/rfingadam/siliconsmith-toolchain-sources`).
+- **tt-compat** (a separate workflow, when the export path, `tt.lock` or the counter fixture
+  changes): exports the Verilog counter with `export_tt`, then runs Tiny Tapeout's `gds`,
+  `precheck` and `gl_test` actions at the versions pinned in `tt.lock`. It never orders or
+  submits a shuttle.
 
 ### Files that must stay in sync
 

@@ -151,6 +151,7 @@ async def test_generated_docs_and_ledger_are_not_writable(tmp_path: Path) -> Non
         for tool in ("write_rtl", "write_test"):
             for path in (
                 "docs/verification.md",
+                "docs/info.md",
                 ".siliconsmith/ledger.json",
                 ".siliconsmith/ledger.corrupt.json",
             ):

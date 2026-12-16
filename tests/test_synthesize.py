@@ -413,7 +413,8 @@ def test_a_run_is_recorded_and_status_shows_synthesis_pass_then_stale(tmp_path: 
 def test_the_tool_is_registered_with_a_plain_description() -> None:
     from siliconsmith.tools import TOOL_MODULES
 
-    assert TOOL_MODULES.index("synthesize") < TOOL_MODULES.index("status")
+    assert TOOL_MODULES.index("synthesize") < TOOL_MODULES.index("export_tt")
+    assert TOOL_MODULES.index("export_tt") < TOOL_MODULES.index("status")
     text = tool.DESCRIPTION
     for phrase in ("sky130", "ESTIMATE", "66 MHz", "bigger tile", "owner", "build/synth", "900 s"):
         assert phrase in text, phrase

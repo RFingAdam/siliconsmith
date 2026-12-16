@@ -31,7 +31,8 @@ from siliconsmith.project import (
     validate_text,
 )
 from siliconsmith.spec import SPEC_NAME, Spec, pinout, render_spec, stub_spec
-from siliconsmith.tt_sync import patch_config_json, render_info_yaml
+from siliconsmith.tt_docs import INFO_MD_REL, render_info_md
+from siliconsmith.tt_sync import LANGUAGE, patch_config_json, render_info_yaml
 from siliconsmith.wrapper import TT_PORTS, generate_wrapper
 
 TEMPLATE_DIR = Path(__file__).parent / "templates"
@@ -39,9 +40,8 @@ TT_DIR = TEMPLATE_DIR / "tt"
 STUB_DIR = TEMPLATE_DIR / "stubs"
 
 # Template files copied as they are (the patched ones are handled in `build_files`).
-VERBATIM = ("test/requirements.txt", "docs/info.md")
-
-LANGUAGE = {"amaranth": "Amaranth", "myhdl": "MyHDL", "verilog": "Verilog"}
+# docs/info.md is generated from spec.yaml (pin table and test steps).
+VERBATIM = ("test/requirements.txt",)
 
 # The ports each starter core declares. The Amaranth and Verilog starters declare all eight Tiny
 # Tapeout ports. The MyHDL starter leaves out clk, rst_n and ena, because MyHDL rejects ports
@@ -118,6 +118,7 @@ def build_files(
     files["src/config.json"] = patch_config_json(_tt_text("src/config.json"), spec.clock_hz)
     for rel in VERBATIM:
         files[rel] = _tt_text(rel)
+    files[INFO_MD_REL] = render_info_md(spec)
     files["test/tb.v"] = _replace_once(
         _tt_text("test/tb.v"),
         "  tt_um_example user_project (",

@@ -6,7 +6,7 @@ This guide is for someone who knows RF and analog hardware well and is new to di
 
 Siliconsmith is a small program (an MCP server) that your AI coding agent starts and talks to. It gives the agent tools to create a chip project, write a spec, write tests, write the design, and run checks on it. All the open-source chip tools run inside one pinned Docker image, so you only need Docker and Python on your machine.
 
-The target is [Tiny Tapeout](https://tinytapeout.com/): a program that puts many small digital designs on one shared chip. Today Siliconsmith takes a design as far as passing simulation, turning into real gates (synthesis), passing the same tests on those gates (gate-level simulation) and proving the gates match the RTL as Yosys reads it (equivalence). Layout (M2) and the export to a submission repo (M3) come next.
+The target is [Tiny Tapeout](https://tinytapeout.com/): a program that puts many small digital designs on one shared chip. Today Siliconsmith takes a design as far as passing simulation, turning into real gates (synthesis), passing the same tests on those gates (gate-level simulation) and proving the gates match the RTL as Yosys reads it (equivalence). `export_tt` can write a Tiny Tapeout-shaped folder at `export/tt/` (and CI runs Tiny Tapeout's own checks on the counter); that is not a tapeout. Layout (M2) is not built yet. You still submit by hand.
 
 ## The loop in plain English
 
@@ -36,7 +36,7 @@ You can ask the agent for an explanation at any time: the `explain` tool answers
 | Requirement coverage | Every requirement has at least one passing test that says it covers it. | That the tests are strong enough. A weak test still counts. |
 | Spec approval | You read the spec and accepted it. This is your step. | Nothing technical. |
 
-Not available yet: **place and route**, **DRC**, **LVS**, **timing closure** (**slack**, **setup and hold**), and the Tiny Tapeout export. A design that passes today's checks is a good simulated design, not working silicon.
+Not available yet: **place and route**, **DRC**, **LVS** and **timing closure** (**slack**, **setup and hold**). `export_tt` writes a Tiny Tapeout-shaped folder; it does not order or submit. A design that passes today's checks is a good simulated design, not working silicon.
 
 ## From RTL to gates
 
@@ -120,7 +120,7 @@ The spec approval is yours. When you have read `spec.yaml` and agree, run `silic
 
 ## How a Tiny Tapeout submission works
 
-When `export_tt` lands, Siliconsmith writes a repository that is ready for Tiny Tapeout, including a `bringup/` folder of microcotb tests for the **demo board**. You submit the repo, pick a **shuttle**, and pay, all by hand, on Tiny Tapeout's website. Siliconsmith never orders or pays. Prices, closing dates and slots change, so check [tinytapeout.com](https://tinytapeout.com/) and the [calculator](https://app.tinytapeout.com/calculator) when you decide. The [shuttle guide](shuttle-guide.md) walks through picking a run. A digital **tile** is small (about a thousand gates), so start with something modest, such as a counter, a state machine or a shift register.
+`export_tt` (or `siliconsmith export-tt`) writes a Tiny Tapeout-shaped folder at `export/tt/` from `spec.yaml`, including a `bringup/` folder of microcotb tests for the **demo board**. Layout is not built yet, so this is not a finished chip. When you do submit, you push that folder, pick a **shuttle** and pay on the Tiny Tapeout website yourself. Siliconsmith never orders or pays for anything. Prices, closing dates and slots change, so check [tinytapeout.com](https://tinytapeout.com/) and the [calculator](https://app.tinytapeout.com/calculator) when you decide. The [shuttle guide](shuttle-guide.md) walks through picking a run. A digital **tile** is small (about a thousand gates), so start with something modest, such as a counter, a state machine or a shift register.
 
 The bring-up tests are **unverified until you run them on the real chip**. Silicon bring-up stays your step; no Siliconsmith tool records a pass for it.
 

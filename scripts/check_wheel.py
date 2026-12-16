@@ -29,6 +29,7 @@ REQUIRED_SKILLS = (
 REQUIRED_FILES = (
     *(f"siliconsmith/skills/{name}/SKILL.md" for name in REQUIRED_SKILLS),
     "siliconsmith/skills/glossary.md",
+    "siliconsmith/tt.lock",
 )
 
 

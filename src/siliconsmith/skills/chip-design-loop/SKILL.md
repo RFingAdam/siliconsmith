@@ -29,6 +29,10 @@ Rules that always apply:
 9. `check_equivalence`: proves the gates do the same as your RTL (see "What equivalence proves").
 10. `status`: shows which checks pass for the current files and writes `docs/verification.md` for the owner to read.
 
+## Export (optional)
+
+After the checks pass, `export_tt` writes a Tiny Tapeout folder at `export/tt/` (fixed path, no `repo_dir`). `info.yaml` and `docs/info.md` come from `spec.yaml`. For Amaranth and MyHDL, call `emit_verilog` first so `src/<name>.v` exists. This does not order, submit or pay. Layout in this MCP is not built yet. The owner pushes and submits by hand.
+
 ## What synthesis proves
 
 `synthesize` runs the same checks as `emit_verilog` (a lint problem stops it, with file and line), then Yosys builds the design out of sky130 standard cells, the way Tiny Tapeout's own flow does.
@@ -194,5 +198,5 @@ The owner approves the spec, from a terminal, with `siliconsmith approve`. It is
 
 ## What done looks like
 
-`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. Silicon bring-up is the owner's step: `export_tt` writes microcotb tests marked unverified until run on hardware, and no tool records a pass.
+`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. `export_tt` can write a Tiny Tapeout-shaped folder (microcotb tests stay unverified until run on hardware), but that is not a tapeout: say so rather than implying the chip is ready to submit.
 When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Submitting to a shuttle is always done by the owner by hand.
