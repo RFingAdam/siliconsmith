@@ -438,6 +438,23 @@ def test_constant_selects_count_bit_by_bit() -> None:
     assert got is not None
 
 
+def test_constant_bit_selects_count_bit_by_bit() -> None:
+    writes = [
+        assign(
+            {"type": "SELBIT", "fromp": [w("(T)", "t", 3)], "bitp": [const(f"32'h{i}")]},
+            r("(I)", "a", 3),
+        )
+        for i in range(8)
+    ]
+    assert early(*writes, read_t()) is None
+    assert early(*writes[:7], read_t()) is not None  # one bit still unread
+    varbit = assign(
+        {"type": "SELBIT", "fromp": [w("(T)", "t", 3)], "bitp": [r("(I)", "a", 3)]},
+        r("(I)", "a", 3),
+    )
+    assert early(varbit, read_t()) is not None  # a variable index writes nothing
+
+
 def test_a_variable_select_and_a_nonblocking_write_add_nothing() -> None:
     varsel = assign(sel(w("(T)", "t", 3), r("(I)", "a", 3), 8), r("(I)", "a", 3))
     assert early(varsel, read_t()) is not None
@@ -1357,6 +1374,13 @@ def g_of(index: dict[str, Any]) -> dict[str, Any]:
         # g(v, k) inside f, g's select proven: with f's own argument k, and with a constant
         (f8(g_of(rd("(K3)", "k")), extra=(K3,)), None),
         (f8(g_of(num(3))), None),
+        # #69: XOR of a 3-bit argument with 0, and i << 1 for i in 0..3, stay inside 8 bits
+        (f8(v_at(ar("XOR", rd("(K3)", "k"), num(0, "3'h"))), extra=(K3,)), None),
+        (
+            f8(*for_loop("(I)", num(0), lt(rd("(I)", "i"), num(4)),
+                         [v_at(ar("SHIFTL", rd("(I)", "i"), num(1)))])),
+            None,
+        ),
     ],
 )  # fmt: skip
 def test_a_select_or_divide_proven_in_range_lets_a_constant_call_through(
@@ -1400,6 +1424,11 @@ def test_a_select_or_divide_proven_in_range_lets_a_constant_call_through(
         # g(v, i) after a loop: i outside its loop's body has no proven range
         f8(*for_loop("(I)", num(0), lt(rd("(I)", "i"), num(8)), [v_at(rd("(I)", "i"))]),
            g_of(rd("(I)", "i"))),
+        # #69 neighbours: 3-bit k ^ 8 is 8..15; i << 1 for i in 0..7 covers 14; signed shift closed
+        f8(v_at(ar("XOR", rd("(K3)", "k"), num(8, "4'h"))), extra=(K3,)),
+        f8(*for_loop("(I)", num(0), lt(rd("(I)", "i"), num(8)),
+                     [v_at(ar("SHIFTL", rd("(I)", "i"), num(1)))])),
+        f8(v_at(ar("SHIFTRS", rd("(K3)", "k"), num(1))), extra=(K3,)),
     ],
 )  # fmt: skip
 def test_a_select_that_can_leave_the_range_still_refuses_a_constant_call(
@@ -2735,6 +2764,20 @@ def test_a_loop_variable_or_a_function_variable_counts_as_a_number() -> None:
     )  # no operator
 
 
+def test_function_inputs_count_as_constants_only_when_some_call_is_const() -> None:
+    """#69: `sum5 = 5'(a + b)` with only signal calls is not a narrow_argument; a const call
+    that can carry still is."""
+    a = arg("(NSA5)", "a", basic(3))
+    b = arg("(NSB5)", "b", basic(3))
+    body = cast_of(ar("ADD", nref("(NSA5)", "a"), nref("(NSB5)", "b")), num(5))
+    sum5 = fn("(NS5)", "sum5", basic(4), a, b, body)
+    sig = un("ASSIGNW", call_of(s4(), s4(), to="(NS5)", name="sum5"))
+    assert narrow(sum5, sig) is None
+    const = un("ASSIGNW", call_of(last(), num(1, "4'h"), to="(NS5)", name="sum5"))
+    got = narrow(sum5, sig, const)
+    assert got is not None and "narrower than the cast (5 bits)" in got.sentence
+
+
 def test_an_input_or_a_width_the_check_cannot_work_out_fails_closed() -> None:
     """A call of a function the tree does not hold, an argument of a type the check cannot size:
     refused when a part that reads no signal can carry, never for a plain one."""
@@ -3304,32 +3347,109 @@ def test_a_localparam_divisor_in_a_generate_condition_is_fine() -> None:
     assert et.x_condition(module(zero, gen_if(cond)), META, OURS) is not None
 
 
+def _fill_loop(
+    body: dict[str, Any], step: dict[str, Any], **loop_more: Any
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """`i = 0` and a LOOP of `i < 8` whose increment is `step` (stmtsp last, or `contsp`)."""
+    init = assign(w("(IX)", "i", 3), const("32'h0"))
+    test = {"type": "LOOPTEST", "condp": [ar("LT", r("(IX)", "i", 4), const("32'h8"))]}
+    stmts = [test, body] if "contsp" in loop_more or "incsp" in loop_more else [test, body, step]
+    return init, {"type": "LOOP", "stmtsp": stmts, **loop_more}
+
+
 def test_a_loop_that_fills_a_vector_bit_by_bit_is_written_after() -> None:
     """#69: `for (i = 0; i < 8; i++) t[i] = ...;` then a read of `t` is fine."""
     idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
-    init = assign(w("(IX)", "i", 3), const("32'h0"))
-    test = {"type": "LOOPTEST", "condp": [ar("LT", r("(IX)", "i", 4), const("32'h8"))]}
     bit = {"type": "SELBIT", "fromp": [w("(T)", "t", 5)], "bitp": [r("(IX)", "i", 5)]}
     body = assign(bit, r("(I)", "a", 5))
     step = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))
-    loop = {"type": "LOOP", "stmtsp": [test, body, step]}
+    init, loop = _fill_loop(body, step)
     tree = module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t()))
     assert et.early_read(tree, META, OURS) is None
     short = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h2")))
+    _, short_loop = _fill_loop(body, short)
     got = et.early_read(
-        module(
-            *TYPES,
-            T,
-            Y,
-            A,
-            S,
-            idx,
-            comb(init, {"type": "LOOP", "stmtsp": [test, body, short]}, read_t()),
-        ),
-        META,
-        OURS,
+        module(*TYPES, T, Y, A, S, idx, comb(init, short_loop, read_t())), META, OURS
     )
     assert got is not None and got.name == "t"
+
+
+@pytest.mark.parametrize(
+    "loop_more",
+    [
+        {"contsp": [assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))]},
+        {"incsp": [assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))]},
+    ],
+)
+def test_a_fill_loop_increment_may_live_in_contsp_or_incsp(loop_more: dict[str, Any]) -> None:
+    """Verilator's while-lowering of `i++` keeps the increment in `contsp` or `incsp`, not as
+    the last statement of `stmtsp`."""
+    idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
+    bit = {"type": "SELBIT", "fromp": [w("(T)", "t", 5)], "bitp": [r("(IX)", "i", 5)]}
+    step = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))
+    init, loop = _fill_loop(assign(bit, r("(I)", "a", 5)), step, **loop_more)
+    tree = module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t()))
+    assert et.early_read(tree, META, OURS) is None
+    short = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h2")))
+    key = "contsp" if "contsp" in loop_more else "incsp"
+    _, bad = _fill_loop(assign(bit, r("(I)", "a", 5)), short, **{key: [short]})
+    got = et.early_read(module(*TYPES, T, Y, A, S, idx, comb(init, bad, read_t())), META, OURS)
+    assert got is not None and got.name == "t"
+
+
+def test_a_fill_loop_sel_of_one_bit_and_an_extended_index_are_written_after() -> None:
+    """json-only trees use SEL of width 1, and wrap the index in EXTEND / a truncation AND."""
+    idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
+    index = {
+        "type": "AND",
+        "lhsp": [{"type": "EXTEND", "lhsp": [r("(IX)", "i", 5)]}],
+        "rhsp": [const("32'h7")],
+    }
+    bit = {"type": "SEL", "fromp": [w("(T)", "t", 5)], "lsbp": [index], "widthConst": 1}
+    step = assign(
+        w("(IX)", "i", 6),
+        ar("ADD", r("(IX)", "i", 6), {"type": "EXTEND", "lhsp": [const("32'h1")]}),
+    )
+    init, loop = _fill_loop(assign(bit, r("(I)", "a", 5)), step)
+    tree = module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t()))
+    assert et.early_read(tree, META, OURS) is None
+
+
+def test_a_fill_loop_json_only_shape_with_condp_and_incsp_is_written_after() -> None:
+    """json-only dumps `condp` as the test (a node, not a list) and `incsp` as `i++`."""
+    idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
+    bit = {"type": "SELBIT", "fromp": [w("(T)", "t", 5)], "bitp": [r("(IX)", "i", 5)]}
+    init = assign(w("(IX)", "i", 3), const("32'h0"))
+    loop = {
+        "type": "LOOP",
+        "condp": ar("GT", const("32'h8"), r("(IX)", "i", 4)),  # `8 > i`
+        "stmtsp": [assign(bit, r("(I)", "a", 5))],
+        "incsp": [{"type": "POSTINC", "lhsp": [w("(IX)", "i", 6)]}],
+    }
+    tree = module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t()))
+    assert et.early_read(tree, META, OURS) is None
+    loop["incsp"] = [
+        {"type": "POSTINC", "lhsp": [w("(IX)", "i", 6)]},
+        assign(w("(IX)", "i", 6), const("32'h2")),
+    ]
+    got = et.early_read(module(*TYPES, T, Y, A, S, idx, comb(init, loop, read_t())), META, OURS)
+    assert got is not None and got.name == "t"
+
+
+def test_a_fill_loop_may_hold_its_init_in_precondsp() -> None:
+    idx = var("(IX)", "i", 2, varType="VAR", dtypep="(D8)")
+    bit = {"type": "SELBIT", "fromp": [w("(T)", "t", 5)], "bitp": [r("(IX)", "i", 5)]}
+    step = assign(w("(IX)", "i", 6), ar("ADD", r("(IX)", "i", 6), const("32'h1")))
+    loop = {
+        "type": "LOOP",
+        "precondsp": [assign(w("(IX)", "i", 3), const("32'h0"))],
+        "stmtsp": [
+            {"type": "LOOPTEST", "condp": [ar("LT", r("(IX)", "i", 4), const("32'h8"))]},
+            assign(bit, r("(I)", "a", 5)),
+            step,
+        ],
+    }
+    assert et.early_read(module(*TYPES, T, Y, A, S, idx, comb(loop, read_t())), META, OURS) is None
 
 
 def test_a_full_case_over_untyped_localparam_labels_is_full() -> None:
