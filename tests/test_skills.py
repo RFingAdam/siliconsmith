@@ -132,6 +132,22 @@ def test_every_skill_example_block_is_tagged_completely() -> None:
                     assert attr in info, f"{doc.name}: {info!r} lacks {attr}"
 
 
+def test_raw_text_is_the_packaged_file() -> None:
+    for name, text in knowledge.packaged_skill_texts():
+        on_disk = (REPO_ROOT / "src/siliconsmith/skills" / name / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        assert knowledge.raw_text(name) == on_disk
+        assert text == on_disk
+    glossary = (REPO_ROOT / "src/siliconsmith/skills/glossary.md").read_text(encoding="utf-8")
+    assert knowledge.raw_text("glossary") == glossary
+
+
+def test_raw_text_unknown_name() -> None:
+    with pytest.raises(KeyError):
+        knowledge.raw_text("no-such-skill")
+
+
 def test_parse_skill_rejects_missing_front_matter() -> None:
     with pytest.raises(ValueError, match="front matter"):
         parse_skill("# no front matter\n\n## A\n\ntext\n", "x")

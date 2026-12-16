@@ -363,19 +363,22 @@ def unmatched(tree: Any, meta: Any, rtlil: str, cleaned: dict[str, str]) -> str 
     return min(problems)[3] if problems else None
 
 
-# -- Yosys's own parameter values, compared with the simulator's (#67) -------------------------
+# -- Yosys's own parameter values and widths, compared with the simulator's (#67) --------------
 
 # `write_rtlil` after `hierarchy` emits each parameter with its `src` attribute (file and line)
-# and a binary value (`parameter \WIDTH 32'000...1000`). That is the dump the spike kept:
-# `$paramod` names lose the source line, `-dump_ast2` is before simplify, and `-dump_vlog2` has
-# no per-instance values. A default copied into an instance-array element has no `src` and is
-# skipped. An empty dump is fail-closed.
-_RTLIL_PARAM = re.compile(r"^\s*parameter\s+\\(\S+)\s+(\d+)'([01xXzZ]+)\s*$")
+# and a binary value (`parameter \WIDTH 32'000...1000`, optional `'s` for signed). That is the
+# dump the spike kept: `$paramod` names lose the source line, `-dump_ast2` is before simplify,
+# and `-dump_vlog2` has no per-instance values. A default copied into an instance-array element
+# has no `src` and is skipped. An empty dump is fail-closed. RTLIL has no instance path, so
+# values and widths are compared by `(file, line, name)`.
+_RTLIL_PARAM = re.compile(r"^\s*parameter\s+\\(\S+)\s+(\d+)'s?([01xXzZ]+)\s*$")
+ParamKey = tuple[str, int, str]
 
 
 class YosysParam(NamedTuple):
     """One parameter Yosys elaborated: where it was declared, its integer value (None if x/z)
-    and its width in bits."""
+    and its width in bits. The value is the bits read as unsigned; `_interpretations` also
+    yields the two's-complement reading, so a 32-bit integer `-1` matches Icarus."""
 
     file: str
     line: int
@@ -416,21 +419,46 @@ def parameters(rtlil: str) -> list[YosysParam]:
     return found
 
 
+def _by_key(rtlil: str, ours: list[str]) -> dict[ParamKey, list[YosysParam]]:
+    grouped: dict[ParamKey, list[YosysParam]] = {}
+    for item in parameters(rtlil):
+        if item.file not in ours:
+            continue
+        grouped.setdefault((item.file, item.line, item.name), []).append(item)
+    return grouped
+
+
+def _interpretations(value: int, width: int) -> set[int]:
+    """The unsigned reading of a Yosys bit vector, and the two's-complement reading when the
+    top bit is set: Icarus's `integer` `-1` is 32 ones, which as unsigned is 2**32-1."""
+    out = {value}
+    if width > 0 and value >= 1 << (width - 1):
+        out.add(value - (1 << width))
+    return out
+
+
+def _numbers(items: list[YosysParam]) -> set[int | None]:
+    found: set[int | None] = set()
+    for item in items:
+        if item.value is None:
+            found.add(None)
+        else:
+            found.update(_interpretations(item.value, item.width))
+    return found
+
+
 def disagreement(rtlil: str, simulator: equiv_tree.ParamValues, ours: list[str]) -> str | None:
     """The first parameter (by file order, line, name) whose value in Yosys's elaboration
     differs from the simulator's (Icarus), else None.
 
     Compared by `(file, line, name)`: Yosys's RTLIL has no instance path on a `parameter` line,
     so every Yosys value at that declaration must match some Icarus value there, and every
-    Icarus value must match some Yosys value. A parameter only one tool lists is not compared
-    here (Icarus-only function locals are `uncompared_local`; Yosys-only names are `$paramod`
-    internals). Unreadable RTLIL raises `ElabError`."""
-    yosys = parameters(rtlil)
-    by_key: dict[tuple[str, int, str], list[int | None]] = {}
-    for item in yosys:
-        if item.file not in ours:
-            continue
-        by_key.setdefault((item.file, item.line, item.name), []).append(item.value)
+    Icarus value must match some Yosys value. A Yosys bit vector matches an Icarus integer if
+    either the unsigned or the two's-complement reading is that integer (`localparam integer
+    M = -1`). A parameter only one tool lists is not compared here (Icarus-only function
+    locals are `uncompared_local`; Yosys-only names are `$paramod` internals). Unreadable
+    RTLIL raises `ElabError`."""
+    by_key = _by_key(rtlil, ours)
     found: list[tuple[int, int, str, str]] = []
     for key, mine in simulator.items():
         file, line, name = key
@@ -438,8 +466,8 @@ def disagreement(rtlil: str, simulator: equiv_tree.ParamValues, ours: list[str])
             continue
         theirs = by_key[key]
         icarus = {v for _, v in mine}
-        yosys_nums = {v for v in theirs if v is not None}
-        if None in theirs:
+        yosys_nums = _numbers(theirs)
+        if None in yosys_nums:
             sentence = (
                 f"the RTL ({file}, line {line}) gives the parameter `{name}` an x or z bit in "
                 "Yosys's elaboration, which a simulator may turn into a 0 or 1 the gates need "
@@ -447,10 +475,12 @@ def disagreement(rtlil: str, simulator: equiv_tree.ParamValues, ours: list[str])
             )
             found.append((ours.index(file), line, name, sentence))
             continue
-        if icarus == yosys_nums or icarus <= yosys_nums or yosys_nums <= icarus:
+        yosys_ints = {v for v in yosys_nums if v is not None}
+        if icarus == yosys_ints or icarus <= yosys_ints or yosys_ints <= icarus:
             continue
         left = sorted(icarus)[0] if len(icarus) == 1 else sorted(icarus)
-        right = sorted(yosys_nums)[0] if len(yosys_nums) == 1 else sorted(yosys_nums)
+        shown = {item.value for item in theirs if item.value is not None}
+        right = sorted(shown)[0] if len(shown) == 1 else sorted(shown)
         found.append(
             (
                 ours.index(file),
@@ -460,6 +490,60 @@ def disagreement(rtlil: str, simulator: equiv_tree.ParamValues, ours: list[str])
                 f"in a simulator (Icarus) but {right} in Yosys's elaboration, which the gates "
                 "follow. The check cannot vouch for the design. Compute it so every tool gives "
                 "the same value",
+            )
+        )
+    if not found:
+        return None
+    return min(found)[3]
+
+
+def _fits_width(icarus: int, yosys: int) -> bool:
+    """Whether an Icarus width is accepted against a Yosys width: equal, or Yosys is exactly
+    32 bits and Icarus is wider (the same taught-code exception as
+    `equiv_icarus._fits`, which Verilator stands in for until this dump)."""
+    return icarus == yosys or icarus > yosys == 32
+
+
+def _widths_agree(icarus: set[int], yosys: set[int]) -> bool:
+    if not icarus or not yosys:
+        return True
+    icarus_ok = all(any(_fits_width(i, y) for y in yosys) for i in icarus)
+    yosys_ok = all(any(_fits_width(i, y) for i in icarus) for y in yosys)
+    return icarus_ok or yosys_ok
+
+
+def shape_disagreement(
+    rtlil: str, simulator: equiv_tree.ParamShapes, ours: list[str]
+) -> str | None:
+    """The first parameter (by file order, line, name) whose width in Yosys's elaboration
+    differs from the simulator's (Icarus), else None.
+
+    Run after `disagreement`, so the numbers already agree. RTLIL has no signedness on a
+    `parameter` line that Icarus's `integer` uses, so only width is compared (Icarus vs
+    Verilator still compares sign). A pair passes when the widths are equal, or Yosys is
+    exactly 32 bits and Icarus is wider (`W - 1`). Unreadable RTLIL raises `ElabError`."""
+    by_key = _by_key(rtlil, ours)
+    found: list[tuple[int, int, str, str]] = []
+    for key, mine in simulator.items():
+        file, line, name = key
+        if file not in ours or not mine or key not in by_key:
+            continue
+        icarus = {shape[0] for _, shape in mine}
+        yosys = {item.width for item in by_key[key]}
+        if _widths_agree(icarus, yosys):
+            continue
+        left = sorted(icarus)[0]
+        right = sorted(yosys)[0]
+        found.append(
+            (
+                ours.index(file),
+                line,
+                name,
+                f"the RTL ({file}, line {line}) gives the parameter `{name}` the same value but "
+                f"{left} bit{'' if left == 1 else 's'} in a simulator (Icarus) and {right} "
+                f"bit{'' if right == 1 else 's'} in Yosys's elaboration, which the gates follow: "
+                "a concatenation, a reduction or `~` sees that, so the check cannot vouch for "
+                "the design. Give it a type or a size (`localparam [7:0] M = 8'hff + 8'h00;`)",
             )
         )
     if not found:

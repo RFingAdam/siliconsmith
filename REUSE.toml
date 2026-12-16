@@ -14,6 +14,7 @@ path = [
   "scripts/third_party_crates.json",
   "**/py.typed",
   "NOTICE",
+  ".claude-plugin/**",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Adam Engelbrecht"

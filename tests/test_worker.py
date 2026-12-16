@@ -109,6 +109,25 @@ def test_good_result_path() -> None:
     assert check_result_path("/work/build/.ss/x/result.json") == "/work/build/.ss/x/result.json"
 
 
+def test_request_file_argument_is_used_instead_of_stdin(build_dir: Path) -> None:
+    result_path = build_dir / ".ss" / "r1" / "result.json"
+    request_path = build_dir / ".ss" / "r1" / "request.json"
+    request_path.parent.mkdir(parents=True)
+    request_path.write_text(json.dumps({"result_path": str(result_path), "sleep_s": 0}))
+    assert (
+        main(["selftest", str(request_path)], stdin=io.StringIO("{}"), build_dir=str(build_dir))
+        == 0
+    )
+    data = json.loads(result_path.read_text())
+    assert data["ok"] is True and data["verb"] == "selftest"
+
+
+def test_request_file_outside_build_is_refused(build_dir: Path, tmp_path: Path) -> None:
+    outside = tmp_path / "request.json"
+    outside.write_text("{}")
+    assert main(["info", str(outside)], stdin=io.StringIO("{}"), build_dir=str(build_dir)) == 2
+
+
 def test_bad_requests_exit_with_2_and_write_nothing(build_dir: Path, tmp_path: Path) -> None:
     outside = tmp_path / "outside.json"
     assert invoke("info", {"result_path": str(outside)}, build_dir) == 2

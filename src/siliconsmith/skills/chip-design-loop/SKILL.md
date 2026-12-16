@@ -78,7 +78,7 @@ So can a proof that runs out of time (`time_limit`), and it is NOT a pass: arith
 ## What equivalence does not see
 
 "Equivalent" means the gates match the RTL as Yosys reads it. The check refuses the common constructs a simulator reads differently (`guard_sim_synth_differ`) and names them: macros and `ifdef`, `include`, `bit`/`int` (a `for (int i = 0; ...)` or `for (bit [3:0] i = 0; ...)` index is fine), `unique`/`priority`, `casex`, `===`, x or z literals, `#` delays and a `lint_off` of a race warning.
-It also compares each parameter's value and width as Yosys elaborates it with the simulator's.
+It also compares each parameter's value and width as Yosys elaborates it (`write_rtlil` after `hierarchy`) with the simulator's, and refuses a disagreement.
 
 It cannot see an index from a signal that goes outside the range (x in a simulator, some value in the gates), also in a function, a division by a signal that is 0, a function that reads its own local before writing it, or an unset function result.
 Nor a constant Yosys reads differently (`$rtoi`). Yosys 0.62 can give an undefined value for a select outside the range inside a constant function, work a constant function's `case` expression out at its own width, or make a loop variable declared narrower than its start wider.

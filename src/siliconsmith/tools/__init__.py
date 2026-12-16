@@ -26,6 +26,9 @@ TOOL_MODULES: tuple[str, ...] = (
     "synthesize",
     "check_equivalence",
     "check_mutation",
+    "job_status",
+    "job_wait",
+    "job_cancel",
     "status",
     "explain",
 )

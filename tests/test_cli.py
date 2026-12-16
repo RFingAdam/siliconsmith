@@ -40,6 +40,19 @@ def test_main_without_arguments_prints_help(capsys: pytest.CaptureFixture[str]) 
     assert "usage: siliconsmith" in capsys.readouterr().out
 
 
+def test_install_skills_help() -> None:
+    proc = subprocess.run(
+        [sys.executable, "-m", "siliconsmith.cli", "install-skills", "--help"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "--client" in proc.stdout
+    assert "--user" in proc.stdout
+    for name in ("claude", "codex", "cursor"):
+        assert name in proc.stdout
+
+
 def test_server_subcommand_help() -> None:
     proc = subprocess.run(
         [sys.executable, "-m", "siliconsmith.cli", "server", "--help"],
