@@ -106,6 +106,7 @@ async def test_ledger_follows_full_runs_only(server: Client, tmp_path: Path) -> 
         assert states["synthesis"] == "not_run"  # nothing has called synthesize yet
         assert states["gate_sim"] == "not_run"  # nothing has run the tests on the gates yet
         assert states["equivalence"] == "not_run"  # nothing has called check_equivalence yet
+        assert states["mutation"] == "not_run"  # nothing has called check_mutation yet
         assert states["layout"] == "not_available" and states["tt_precheck"] == "not_available"
         assert states["bring_up"] == "not_run"  # owner step; no tool records a pass
 

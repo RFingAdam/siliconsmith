@@ -67,6 +67,8 @@ GLOSSARY_TERMS = (
     "Waveform",
     "Spec",
     "Requirement coverage",
+    "Mutation testing",
+    "Kill rate",
     "Verilog",
     "Combinational logic",
     "Register",

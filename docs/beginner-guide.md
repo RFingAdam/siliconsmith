@@ -74,6 +74,12 @@ There are three answers:
 
 Two things it does not do. It cannot find a bug that is in the RTL itself, such as a wrong reset value: both sides have the same bug, so they agree. (Your tests must catch those.) And it takes the reset to be one clock cycle, comparing from cycle 2. Gate-level simulation stays the check for reset and power-up behaviour, and neither one says anything about timing.
 
+### Do the tests actually test the design?
+
+A green simulation row means the agent's tests passed. It does not mean they look at the behaviour you care about. `check_mutation` injects small faults into the core (Yosys `mutate`) and reruns the same tests. If the tests still pass, they did not notice that fault.
+
+The tool says the tests look **strong** only when they catch at least 70% of a scored sample of at least four faults. **Weak** names the surviving faults so a better test can be written. A test that is only `assert True` will look weak. Checking unused pins (`uio_out` and `uio_oe` staying 0) is a common gap. This check does not prove the design is right; it only asks whether the tests would notice these bugs.
+
 ### Lint comments, long names and widths
 
 A few refusals look surprising at first. Each one guards a place where the simulator and the real gates could quietly disagree.

@@ -200,6 +200,7 @@ The server uses the official MCP Python SDK v2 (`mcp>=2.3,<3`). One module per t
 | `job_status` | `job_id` | Status of a detached long run: running, succeeded, failed, cancelled or timeout. Job state is under `build/.ss/jobs/<id>/job.json`, so this works after a server restart. | M2 |
 | `job_wait` | `job_id`, `timeout_s` (default 60, max 1500) | Wait until the job finishes or `timeout_s` elapses. Sends MCP progress notifications about every 15 s (Claude Code aborts after 30 minutes without progress; Codex `tool_timeout_sec` is 1800 s in the README). If still running, call it again. | M2 |
 | `job_cancel` | `job_id` | `docker kill` the detached container `ss-job-<id>` and record cancelled. | M2 |
+| `check_mutation` | `simulator` (icarus\|verilator, default icarus), `count` (4–32, default 16), `seed` (default 1) | Inject Yosys `mutate` faults into the core module and rerun the cocotb tests. `ok` is true only when the original tests pass and the tests kill at least 70% of the scored mutants (at least 4 scored). Survivors are listed so the tests can be strengthened. A minute or two for a small design. Does not prove the design is right, only that these tests notice these faults. | M4 |
 | `run_layout` | `stage` (full\|floorplan\|place\|cts\|route\|signoff), `config_overrides` | Run id, status, failing step, WNS/TNS per corner, DRC/LVS/antenna counts, utilization, GDS path. Long runs return a job handle (M2-5). | M2 |
 | `read_report` | `run_id`, `kind` (timing\|drc\|lvs\|antenna\|area\|power\|log), `top_n` | Parsed worst items (e.g. 5 worst timing paths with start/end points) | M2 |
 | `render_layout` | `run_id`, `format` (png\|svg) | KLayout-rendered image path (CLI only; KLayout is GPL) | M2 |
@@ -279,7 +280,7 @@ open_questions:  [...]
 
 **Coverage tags.** Each cocotb test says in its docstring which requirements it checks, for example `Covers: R1, R2`. The tool reads these tags with Python's `ast` module; it never runs the test file to find them. An unknown requirement id is a warning. A skipped test does not count as coverage.
 
-**Ledger.** `.siliconsmith/ledger.json` in the project folder stores facts only: the spec approval (spec hash, who, when) and one record per `emit_verilog`, `run_tests`, `synthesize` or `check_equivalence` run (tool, simulator, the check, sim, synth and spec digests, image name and tag, image id when known, whether a test filter was used, time, `ok`, for `synthesize` the stage and a few facts (cell count, flip-flops, area, utilization estimate, tiles, verdict, netlist sha256), and for each test its name, the requirement ids it covers and its outcome). Only the host writes it (the container never sees it), and only `emit_verilog`, `run_tests`, `synthesize`, `check_equivalence` and the `approve` command add to it. A ledger written by M1 holds tool names an M0 install does not know, so an M0 install reads it as damaged; that is accepted before 1.0.
+**Ledger.** `.siliconsmith/ledger.json` in the project folder stores facts only: the spec approval (spec hash, who, when) and one record per `emit_verilog`, `run_tests`, `synthesize`, `check_equivalence` or `check_mutation` run (tool, simulator, the check, sim, synth and spec digests, image name and tag, image id when known, whether a test filter was used, time, `ok`, for `synthesize` the stage and a few facts (cell count, flip-flops, area, utilization estimate, tiles, verdict, netlist sha256), for `check_equivalence` the verdict and netlist hash, for `check_mutation` the kill rate and scored counts, and for each test its name, the requirement ids it covers and its outcome). Only the host writes it (the container never sees it), and only `emit_verilog`, `run_tests`, `synthesize`, `check_equivalence`, `check_mutation` and the `approve` command add to it. A ledger written by a newer milestone holds tool names an older install does not know, so an older install reads it as damaged; that is accepted before 1.0.
 
 **Derived status.** `status` works out each step's state when it is asked, from the ledger and the current files: `pass`, `fail`, `stale` (an input changed since the last run), `not_run`, or `not_available` (the step belongs to a later milestone). Each step has its own inputs:
 
@@ -289,7 +290,8 @@ open_questions:  [...]
 - coverage ← the spec plus the latest unfiltered simulation runs;
 - synthesis (M1) ← the check inputs plus `src/config.json` (the clock period and tile settings that synthesis reads), `info.yaml` (tile size and clock; it does not affect the RTL, which is why it leaves the check inputs; this move landed with M1-1) and the image (the sky130 files live in it);
 - gate-level simulation (M1) ← the simulation inputs plus the synthesis inputs;
-- equivalence (M1) ← the synthesis inputs (it re-synthesizes, so tests do not matter).
+- equivalence (M1) ← the synthesis inputs (it re-synthesizes, so tests do not matter);
+- mutation / weak-test check (M4) ← the simulation inputs (the design and the tests; a test change is the point).
 
 Each step goes stale only when its own inputs change.
 
@@ -306,15 +308,16 @@ These file patterns match the write allow-list (section 5.3), so every design or
 7. Synthesis (M1): the design maps to sky130 cells with no latch, loop or wiring problem.
 8. Gate-level simulation (M1): the tests still pass on the synthesized netlist.
 9. Equivalence (M1): the netlist is proven to do the same thing as the RTL, for every power-up state of the flip-flops and every output value the RTL defines (it does not look for bugs in the RTL itself).
-10. Layout signoff (M2).
-11. TT precheck and TT's own CI (M3).
-12. Silicon bring-up on the TT demo board (owner step: always `not_run`; `export_tt` writes microcotb tests marked unverified until run on hardware; no tool records a pass).
+10. Weak-test check (M4): Yosys `mutate` injects faults and the cocotb tests must catch at least 70% of the scored sample (`check_mutation`). `ok` is true only for `strong`.
+11. Layout signoff (M2).
+12. TT precheck and TT's own CI (M3).
+13. Silicon bring-up on the TT demo board (owner step: always `not_run`; `export_tt` writes microcotb tests marked unverified until run on hardware; no tool records a pass).
 
-The three M1 tools have landed (Synthesis, Gate-level simulation, Equivalence). Layout and Tiny Tapeout precheck still show `not_available` with their milestone. Silicon bring-up is the owner's step (`not_run`), not a later-milestone placeholder. The Equivalence row passes only for an `equivalent` verdict on the current synthesis inputs; `not equivalent`, `not proven` and `error` are all `fail`, never `pass`.
+The three M1 tools have landed (Synthesis, Gate-level simulation, Equivalence), and so has the M4 weak-test check. Layout and Tiny Tapeout precheck still show `not_available` with their milestone. Silicon bring-up is the owner's step (`not_run`), not a later-milestone placeholder. The Equivalence row passes only for an `equivalent` verdict on the current synthesis inputs; `not equivalent`, `not proven` and `error` are all `fail`, never `pass`. The Weak-test check row passes only for a `strong` verdict on the current simulation inputs; `weak`, `too_few`, `baseline_failed` and the rest are `fail`.
 
 A run with a test filter, or with zero tests, never sets a simulation or coverage step.
 
-The check step (3) is set by the latest `emit_verilog`, `run_tests` **or** `synthesize` run that reached the lint stage, because `run_tests` and `synthesize` re-emit and lint in the same container call. A run that passed the lint stage and then failed in the simulator still counts as a clean check. Each ledger run also stores the `spec.yaml` hash, so that editing the spec makes the coverage step stale (coverage depends on the spec as well as on the simulation runs).
+The check step (3) is set by the latest `emit_verilog`, `run_tests`, `synthesize` **or** `check_mutation` run that reached the lint stage, because those tools re-emit and lint in the same container call. `check_equivalence` records are about the netlist only and never move this row. A run that passed the lint stage and then failed in the simulator still counts as a clean check. Each ledger run also stores the `spec.yaml` hash, so that editing the spec makes the coverage step stale (coverage depends on the spec as well as on the simulation runs).
 
 **Approval is the owner's step.** `siliconsmith approve <dir>` is a command-line command only; there is no MCP tool for it. It asks for confirmation on a terminal and records the git `user.name` and the spec hash. This is an **honest-use convention, not a security boundary**: an agent with its own shell could run the command. The docs and the `chip-design-loop` skill say so, and the skill forbids agents from running it.
 

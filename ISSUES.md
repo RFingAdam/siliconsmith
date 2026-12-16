@@ -424,7 +424,14 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 **Key constraints**
 - Inject faults into the design (for example with Yosys `mutate`) and report the share of mutants the cocotb tests catch.
 - Runs in the toolchain container like every other tool; report in the standard result shape.
-Acceptance criteria are finalized in the milestone's plan-mode pass.
+**Acceptance criteria**
+- [x] MCP tool `check_mutation(project, simulator="icarus", count=16, seed=1)` returns the standard `{ok, summary, details, artifacts, next_hints}` shape.
+- [x] Yosys `mutate` lists and applies faults in the core module inside the toolchain container (verb `mutate`); each mutant is simulated with the project's cocotb tests.
+- [x] `ok` is true only when the original tests pass and the tests kill at least 70% of the scored mutants (killed or survived), with at least 4 scored. Invalid and timed-out mutants are not scored.
+- [x] Survivors are listed (mode, source, a short description) so the agent can strengthen the tests.
+- [x] A fixture whose tests assert `True` comes back `ok=false` (weak). A fixture with tests that check the counter and the unused `uio` pins comes back with a high kill rate (strong).
+- [x] Unit tests cover the list-line parser, scoring, the host's refusal of a contradictory worker result, and the status/ledger row. Integration tests run the strong and weak fixtures in the image.
+- [x] Status shows Weak-test check as stale when the design or the tests change. Docs, the chip-design-loop skill, PLAN.md and the README name the tool.
 
 ---
 

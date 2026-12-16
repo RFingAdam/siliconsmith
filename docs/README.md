@@ -7,7 +7,7 @@
 2. [Beginner guide](beginner-guide.md): the design loop in plain English, what each check proves
    and does not prove, synthesis and gate-level simulation explained, and your own steps
    (approving the spec, and submitting by hand).
-3. [Glossary](glossary.md): 44 terms with RF comparisons. Keep it open alongside the beginner
+3. [Glossary](glossary.md): 50 terms with RF comparisons. Keep it open alongside the beginner
    guide and the demos. The `explain` tool serves the same text to your agent.
 4. [Recorded demos](demos/README.md): real agent sessions, start to finish, with how they are
    isolated and verified and a list of every attempt.

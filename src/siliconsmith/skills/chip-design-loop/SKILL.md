@@ -5,7 +5,7 @@ description: Use this first, whenever you are asked to design a small digital ch
 
 # The chip design loop
 
-The loop is: spec, then tests, then the design, then check and simulate on two simulators, then synthesize into real gates, then simulate those gates, then prove the gates match the RTL, then report. It uses only this server's tools. A passing run means the design does what the tests say in simulation. It does not mean working silicon.
+The loop is: spec, then tests, then the design, then check and simulate on two simulators, then synthesize into real gates, then simulate those gates, then prove the gates match the RTL, then check that the tests catch injected faults, then report. It uses only this server's tools. A passing run means the design does what the tests say in simulation. It does not mean working silicon.
 
 Rules that always apply:
 
@@ -18,16 +18,17 @@ Rules that always apply:
 
 ## The steps
 
-1. `create_project` once (name first, then every other tool takes that name). Pick the front-end the user asked for: amaranth, myhdl or verilog.
-2. `write_spec`: write `spec.yaml` first. It holds `clock_hz`, the optional `tiles` (leave it at `"1x1"`; a bigger tile costs the owner money, so ask first), the pin meanings and numbered requirements R1, R2, ... from the user's own words. Replace the placeholder spec.
-3. `write_test`: write the cocotb tests before the design. Every test docstring says `Covers: R1` (or `Covers: R1, R2`). Every requirement needs at least one test that covers it.
-4. `write_rtl`: write the design (the core module named after the project). Whole files only, never diffs.
-5. `emit_verilog`: turns the design into Verilog and lints it. Fix every lint finding before simulating. A latch or a multiply driven signal is an error.
-6. `run_tests` with `simulator="icarus"`, then again with `simulator="verilator"`. Both must pass; they disagree sometimes, and that is a real finding.
-7. `synthesize`, once both simulators pass: it builds real sky130 gates and reports cells, area and tile fill (see "What synthesis proves").
-8. `run_tests(simulator="icarus", gl=true)`: your same tests on the real gates (see below). It synthesizes by itself.
+1. `create_project` once (name first; every later tool takes that name). Pick amaranth, myhdl or verilog.
+2. `write_spec`: write `spec.yaml` first (`clock_hz`, optional `tiles` leave at `"1x1"` — a bigger tile costs money, so ask first), pin meanings and requirements R1, R2, ... in the user's words. Replace the placeholder spec.
+3. `write_test`: write the cocotb tests before the design. Every docstring says `Covers: R1` (or `Covers: R1, R2`). Every requirement needs a test.
+4. `write_rtl`: write the core module named after the project. Whole files only, never diffs.
+5. `emit_verilog`: turns the design into Verilog and lints it. Fix every finding before simulating. A latch or a multiply driven signal is an error.
+6. `run_tests` with `simulator="icarus"`, then `simulator="verilator"`. Both must pass; they disagree sometimes, and that is a real finding.
+7. `synthesize`, once both simulators pass: real sky130 gates, cells, area and tile fill (see "What synthesis proves").
+8. `run_tests(simulator="icarus", gl=true)`: the same tests on the real gates. It synthesizes by itself.
 9. `check_equivalence`: proves the gates do the same as your RTL (see "What equivalence proves").
-10. `status`: shows which checks pass for the current files and writes `docs/verification.md` for the owner to read.
+10. `check_mutation`: injects faults and reports whether your tests catch them (see "What the weak-test check proves").
+11. `status`: which checks pass for the current files; writes `docs/verification.md` for the owner.
 
 ## Export (optional)
 
@@ -196,7 +197,17 @@ A layout timing or DRC failure is a later step (M2). When those reports exist, s
 
 The owner approves the spec, from a terminal, with `siliconsmith approve`. It is an honest-use convention, not a security boundary, and you must never run it yourself. Tell the user that approval is their step.
 
+## What the weak-test check proves
+
+`check_mutation` injects small faults (Yosys `mutate`) into the core and reruns your tests. A mutant is killed when a test fails, survived when every test still passes.
+
+"The tests look strong" (`ok` true) means the original tests passed and they killed at least 70% of the scored sample (at least four killed or survived). Invalid and timed-out mutants are not scored.
+
+"The tests look weak" is never a pass. The summary names surviving faults. Write a test that would fail if that signal were wrong (including `uio_out`/`uio_oe` if they stay 0), then call it again.
+
+It does not prove the design is right, only that these tests notice these faults. Survivors can be equivalent faults. A test that `assert True` will look weak. Call it after the tests pass on both simulators. Status shows Weak-test check as stale when the design or the tests change.
+
 ## What done looks like
 
-`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation and Equivalence as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. `export_tt` can write a Tiny Tapeout-shaped folder (microcotb tests stay unverified until run on hardware), but that is not a tapeout: say so rather than implying the chip is ready to submit.
+`status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation, Equivalence and Weak-test check as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. `export_tt` can write a Tiny Tapeout-shaped folder (microcotb tests stay unverified until run on hardware), but that is not a tapeout: say so rather than implying the chip is ready to submit.
 When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Submitting to a shuttle is always done by the owner by hand.
