@@ -75,6 +75,9 @@ Set `SILICONSMITH_IMAGE` to test against an image with another name.
   `tests/test_image_pins.py` checks `DEFAULT_IMAGE` and every copy of the tag in the README.
 - **The glossary.** `docs/glossary.md` must be byte-identical to
   `src/siliconsmith/skills/glossary.md`, which `explain` serves (`tests/test_skills.py`).
+- **The Claude Code plugin.** `.claude-plugin/plugin.json` points `skills` at
+  `src/siliconsmith/skills/` (the package data). Do not add a second `skills/` tree. The
+  committed JSON must match `siliconsmith.plugin` (`tests/test_plugin.py`).
 - **Third-party licenses.** `docker/THIRD_PARTY_LICENSES.md` must be a copy of
   `THIRD_PARTY_LICENSES.md` (`tests/test_image_pins.py`).
 - **The README snippets.** The agent configuration snippets in `README.md` are launched by

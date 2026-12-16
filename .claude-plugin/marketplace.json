@@ -1,0 +1,17 @@
+{
+  "name": "siliconsmith",
+  "owner": {
+    "name": "Adam Engelbrecht",
+    "url": "https://github.com/RFingAdam/siliconsmith"
+  },
+  "metadata": {
+    "description": "Siliconsmith: MCP server and skills for open-source chip design."
+  },
+  "plugins": [
+    {
+      "name": "siliconsmith",
+      "source": ".",
+      "description": "MCP server and skills for designing small chips with open-source tools, aimed at Tiny Tapeout."
+    }
+  ]
+}

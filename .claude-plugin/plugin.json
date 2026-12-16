@@ -1,0 +1,29 @@
+{
+  "name": "siliconsmith",
+  "displayName": "Siliconsmith",
+  "version": "0.1.0.dev0",
+  "description": "MCP server and skills for designing small chips with open-source tools, aimed at Tiny Tapeout.",
+  "author": {
+    "name": "Adam Engelbrecht",
+    "url": "https://github.com/RFingAdam"
+  },
+  "homepage": "https://github.com/RFingAdam/siliconsmith",
+  "repository": "https://github.com/RFingAdam/siliconsmith",
+  "license": "AGPL-3.0-or-later",
+  "keywords": [
+    "chip-design",
+    "tiny-tapeout",
+    "mcp",
+    "hdl",
+    "sky130"
+  ],
+  "skills": [
+    "./src/siliconsmith/skills/"
+  ],
+  "mcpServers": {
+    "siliconsmith": {
+      "command": "siliconsmith-mcp",
+      "args": []
+    }
+  }
+}

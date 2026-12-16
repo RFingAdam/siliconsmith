@@ -371,9 +371,19 @@ FAKE_DOCKER = textwrap.dedent(
     elif args[0] == "ps":
         if mode == "stuck":
             print("abc123")
+    elif args[0] == "inspect":
+        if mode == "inspect_missing":
+            print("Error: No such object", file=sys.stderr)
+            sys.exit(1)
+        print(os.environ.get(
+            "FAKE_DOCKER_STATE", '{{"Status":"running","Running":true,"ExitCode":0}}'
+        ))
     elif args[0] in ("kill", "rm"):
         pass
     elif args[0] == "run":
+        if "-d" in args:
+            print("cid-detached")
+            sys.exit(0)
         request = json.load(sys.stdin)
         if mode == "evil125":
             print("Unable to find image 'x' locally", file=sys.stderr)
@@ -648,3 +658,65 @@ def test_remove_in_build_deletes_a_folder_and_never_follows_a_symlink(
     assert not (build / "synth").exists() and not (build / "synth").is_symlink()
     assert (outside / "keep.txt").read_text() == "keep"
     dk.remove_in_build(build, "synth")  # nothing there: no error
+
+
+def test_detached_argv_keeps_the_sandbox_and_drops_attached_flags() -> None:
+    argv = argv_for(detached=True, request_path="/work/build/.ss/abc/request.json")
+    assert argv[1:3] == ["run", "-d"]
+    assert "-i" not in argv
+    assert "--rm" not in argv
+    assert "--network" in argv and argv[argv.index("--network") + 1] == "none"
+    assert "--read-only" in argv
+    assert "--cap-drop" in argv
+    assert argv[-6:] == [
+        IMAGE, "python", "-m", "siliconsmith.worker", "info",
+        "/work/build/.ss/abc/request.json",
+    ]  # fmt: skip
+    text = " ".join(argv)
+    assert "docker.sock" not in text
+
+
+def test_detached_request_path_must_stay_under_work_build() -> None:
+    with pytest.raises(ValueError):
+        argv_for(detached=True, request_path="/etc/passwd")
+    with pytest.raises(ValueError):
+        argv_for(detached=True, request_path="/work/build/.ss/../request.json")
+
+
+def test_start_detached_writes_the_request_and_uses_dash_d(
+    runner: DockerRunner, fake_docker: tuple[str, Path], project: Path
+) -> None:
+    runner.start_detached(
+        "selftest", {"sleep_s": 5}, project_dir=project, job_id="a" * 32, timeout_s=60
+    )
+    assert runner.last_container == f"ss-job-{'a' * 32}"
+    request = json.loads((project / "build" / ".ss" / ("a" * 32) / "request.json").read_text())
+    assert request["sleep_s"] == 5
+    assert request["result_path"] == f"/work/build/.ss/{'a' * 32}/result.json"
+    run_call = next(c for c in logged(fake_docker[1]) if c[0] == "run")
+    assert run_call[1] == "-d"
+    assert "--rm" not in run_call
+    assert run_call[-1] == request["result_path"].replace("result.json", "request.json")
+
+
+def test_inspect_container_running_exited_and_missing(
+    runner: DockerRunner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_DOCKER_STATE", '{"Status":"running","Running":true,"ExitCode":0}')
+    live = runner.inspect_container("ss-job-x")
+    assert live.exists and live.running and live.status == "running"
+    monkeypatch.setenv("FAKE_DOCKER_STATE", '{"Status":"exited","Running":false,"ExitCode":3}')
+    done = runner.inspect_container("ss-job-x")
+    assert done.exists and not done.running and done.exit_code == 3
+    monkeypatch.setenv("FAKE_DOCKER_MODE", "inspect_missing")
+    gone = runner.inspect_container("ss-job-x")
+    assert not gone.exists and not gone.running and gone.status == "missing"
+
+
+def test_kill_and_remove_container_call_docker(
+    runner: DockerRunner, fake_docker: tuple[str, Path]
+) -> None:
+    runner.kill_container("ss-job-x")
+    runner.remove_container("ss-job-x")
+    verbs = [c[0] for c in logged(fake_docker[1])]
+    assert "kill" in verbs and "rm" in verbs

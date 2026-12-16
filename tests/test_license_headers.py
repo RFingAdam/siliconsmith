@@ -167,12 +167,16 @@ GENERATOR_MODULES = [
     "scaffold.py",
     "wrapper.py",
     "status.py",
+    "jobs.py",
     "tt_sync.py",
     "tt_docs.py",
     "tt_export.py",
     "tools/export_tt.py",
     "worker/wrapper_gen.py",
     "worker/emit.py",
+    "install_skills.py",
+    "plugin.py",
+    "mcp_skills.py",
     "acoustic/spice.py",
 ]
 
