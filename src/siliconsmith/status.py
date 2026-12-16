@@ -46,7 +46,22 @@ SIM_NAMES = {"icarus": "Icarus", "verilator": "Verilator"}
 # Stages of the emit pipeline. A run that got to `build` or beyond had clean lint.
 # `synthesize` records use "too_big" (stopped before abc), "synth_failed" (Yosys or a netlist check
 # failed) and "synth" (ran to the end) after a clean lint, so they count as lint clean as well.
-LINT_CLEAN_STAGES = frozenset({"done", "build", "sim", "synth", "too_big", "synth_failed"})
+# `check_mutation` records that reached the check already passed emit/lint (`timeout` is the
+# host killing the container, so it is not lint-clean; `mutate_timeout` is the worker stopping).
+MUTATE_CLEAN_STAGES = frozenset(
+    {
+        "strong",
+        "weak",
+        "too_few",
+        "no_mutants",
+        "baseline_failed",
+        "error",
+        "mutate_timeout",
+    }
+)
+LINT_CLEAN_STAGES = frozenset(
+    {"done", "build", "sim", "synth", "too_big", "synth_failed", *MUTATE_CLEAN_STAGES}
+)
 CHECK_STAGES = frozenset({"elaborate", "ports", "lint", *LINT_CLEAN_STAGES})
 MAX_EVIDENCE = 90
 
@@ -75,18 +90,22 @@ DIGITAL_STEPS: tuple[Step, ...] = (
     Step(
         "synthesis",
         "Synthesis",
-        "The design turns into real chip gates (sky130 cells) with no accidental latch or wiring "
-        "problem",
+        "The design turns into sky130 gates with no accidental latch or wiring problem",
     ),
     Step(
         "gate_sim",
         "Gate-level simulation",
-        "The tests still pass on those gates, so reset and start-up behave on the real netlist",
+        "The tests still pass on those gates, so reset and start-up behave",
     ),
     Step(
         "equivalence",
         "Equivalence",
         "The gates are proven to do the same thing as the Verilog design",
+    ),
+    Step(
+        "mutation",
+        "Weak-test check",
+        "The tests catch most injected faults",
     ),
     Step("layout", "Layout signoff", "The layout fits the tile and passes the rules", "M2"),
     Step("tt_precheck", "Tiny Tapeout checks", "Tiny Tapeout's own checks accept it", "M3"),
@@ -430,6 +449,52 @@ def _equivalence(f: _Facts) -> tuple[State, str, str | None]:
     return "fail", _clip(text), when
 
 
+# A check_mutation run that stopped at the emit or lint step says nothing about the tests.
+MUTATE_STAGES = frozenset({*MUTATE_CLEAN_STAGES, "timeout"})
+
+
+def _mutation(f: _Facts) -> tuple[State, str, str | None]:
+    run = _latest(f.ledger.runs, lambda r: r.tool == "check_mutation" and r.stage in MUTATE_STAGES)
+    if run is None:
+        return "not_run", "Call check_mutation to score the tests", None
+    when = _when(run.at)
+    if run.digests.sim is None or run.digests.sim != f.digests.sim:
+        return "stale", "Design or test files changed since check_mutation", when
+    facts = run.mutation
+    verdict = facts.verdict if facts is not None else None
+    if run.ok and verdict == "strong" and run.stage == "strong":
+        assert facts is not None
+        killed, scored = facts.killed, facts.scored
+        if killed is not None and scored is not None:
+            pct = f"{facts.kill_rate:.0%}" if facts.kill_rate is not None else ""
+            how = f" ({pct} killed)" if pct else ""
+            return (
+                "pass",
+                _clip(f"check_mutation: tests caught {killed}/{scored} faults{how}"),
+                when,
+            )
+        return "pass", "check_mutation: the tests caught most injected faults", when
+    if run.stage == "weak":
+        killed = facts.killed if facts is not None else None
+        scored = facts.scored if facts is not None else None
+        if killed is not None and scored is not None:
+            text = f"check_mutation: tests look weak ({killed}/{scored} faults caught)"
+        else:
+            text = "check_mutation: the tests look weak"
+        return "fail", _clip(text), when
+    if run.stage == "baseline_failed":
+        return "fail", "check_mutation: the original tests did not pass", when
+    if run.stage == "no_mutants":
+        return "fail", "check_mutation: Yosys listed no usable faults", when
+    if run.stage == "too_few":
+        return "fail", "check_mutation: not enough scored faults to judge the tests", when
+    if run.stage in ("timeout", "mutate_timeout"):
+        return "fail", "check_mutation: ran out of time", when
+    if run.stage == "error":
+        return "fail", "check_mutation: the check itself failed", when
+    return "fail", _clip(f"check_mutation stopped at the {run.stage} stage"), when
+
+
 Evaluator = Callable[[_Facts], tuple[State, str, str | None]]
 
 EVALUATORS: dict[str, Evaluator] = {
@@ -442,6 +507,7 @@ EVALUATORS: dict[str, Evaluator] = {
     "synthesis": _synthesis,
     "gate_sim": _gate_sim,
     "equivalence": _equivalence,
+    "mutation": _mutation,
 }
 
 
@@ -514,7 +580,8 @@ def render_document(report: StatusReport) -> str:
         "",
         "The tests, and the `Covers:` tags that link them to requirements, are written by the AI "
         "agent, so a green table shows the agent's own tests pass, not that they are good ones. "
-        "For the demo designs a held-out reference test is used for that reason.",
+        "The Weak-test check injects faults and reports how many the tests catch. For the demo "
+        "designs a held-out reference test is used as well.",
     ]
     if report.ledger_problem:
         parts += ["", f"Note: {report.ledger_problem}; it was treated as empty."]

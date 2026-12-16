@@ -4,9 +4,11 @@
 """The validation ledger: `.siliconsmith/ledger.json` (PLAN.md section 5.7).
 
 The ledger stores facts only: the owner's approval of the spec, and one record per
-`emit_verilog`, `run_tests`, `synthesize` or `check_equivalence` run (a gate-level `run_tests` run
-is marked `gl` and carries both the `sim` and the `synth` digests, taken before the run; an
-equivalence run is judged on the `synth` digest alone, because its inputs are the synthesis's).
+`emit_verilog`, `run_tests`, `synthesize`, `check_equivalence` or `check_mutation` run (a
+gate-level `run_tests` run is marked `gl` and carries both the `sim` and the `synth` digests,
+taken before the run; an equivalence run is judged on the `synth` digest alone, because its
+inputs are the synthesis's; a mutation run is judged on the `sim` digest, because the tests are
+what it scores).
 It never says whether a step "passes"; `status.py` works that out from these facts and the
 current files. Only the host writes it (the container never sees `.siliconsmith`), and every
 write here is atomic. The caller holds `paths.project_lock`: the lock is not re-entrant, so
@@ -52,7 +54,7 @@ RESCUE_LEDGER_BYTES = 256 * 1024 * 1024
 MAX_HASHED_FILE_BYTES = 2 * 1024 * 1024
 SPEC_REL = "spec.yaml"
 
-Tool = Literal["emit_verilog", "run_tests", "synthesize", "check_equivalence"]
+Tool = Literal["emit_verilog", "run_tests", "synthesize", "check_equivalence", "check_mutation"]
 Simulator = Literal["icarus", "verilator"]
 Outcome = Literal["pass", "fail", "skip", "error"]
 
@@ -102,6 +104,21 @@ class EquivFacts(_Model):
     netlist_sha256: str | None = None  # the netlist the check ran on
 
 
+class MutationFacts(_Model):
+    """Facts of a `check_mutation` run that reached the check (all optional)."""
+
+    verdict: str | None = None  # strong | weak | too_few | no_mutants | baseline_failed | ...
+    kill_rate: float | None = None
+    killed: int | None = None
+    survived: int | None = None
+    invalid: int | None = None
+    timeouts: int | None = None
+    scored: int | None = None
+    listed: int | None = None
+    count: int | None = None
+    seed: int | None = None
+
+
 class RunRecord(_Model):
     tool: Tool
     sim: Simulator | None = None
@@ -117,6 +134,7 @@ class RunRecord(_Model):
     tests: list[RunTest] = Field(default_factory=list)
     synth: SynthFacts | None = None  # only on synthesize records
     equiv: EquivFacts | None = None  # only on check_equivalence records that reached the check
+    mutation: MutationFacts | None = None  # only on check_mutation records that reached the check
 
 
 class Ledger(_Model):
@@ -317,7 +335,7 @@ def record_from_result(
                 outcome=item["outcome"],
             )
         )
-    sim = details.get("sim") if tool == "run_tests" else None
+    sim = details.get("sim") if tool in ("run_tests", "check_mutation") else None
     synth: SynthFacts | None = None
     if tool == "synthesize" and isinstance(details.get("synth"), dict):
         try:
@@ -330,6 +348,12 @@ def record_from_result(
             equiv = EquivFacts.model_validate(details["equiv"])
         except ValidationError:
             equiv = None
+    mutation: MutationFacts | None = None
+    if tool == "check_mutation" and isinstance(details.get("mutation"), dict):
+        try:
+            mutation = MutationFacts.model_validate(details["mutation"])
+        except ValidationError:
+            mutation = None
     return RunRecord(
         tool=tool,
         sim=sim,
@@ -345,6 +369,7 @@ def record_from_result(
         tests=tests,
         synth=synth,
         equiv=equiv,
+        mutation=mutation,
     )
 
 

@@ -106,6 +106,7 @@ async def test_ledger_follows_full_runs_only(server: Client, tmp_path: Path) -> 
         assert states["synthesis"] == "not_run"  # nothing has called synthesize yet
         assert states["gate_sim"] == "not_run"  # nothing has run the tests on the gates yet
         assert states["equivalence"] == "not_run"  # nothing has called check_equivalence yet
+        assert states["mutation"] == "not_run"  # nothing has called check_mutation yet
         later = ("layout", "tt_precheck", "bring_up")
         assert [states[k] for k in later] == ["not_available"] * 3
 

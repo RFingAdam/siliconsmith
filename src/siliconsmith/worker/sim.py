@@ -266,18 +266,26 @@ def simulate(
     keep: bool | None = None,
     keep_on_failure: bool = False,
     scratch: Path | None = None,
+    hdl_sources: list[Path] | None = None,
+    always: bool | None = None,
 ) -> dict[str, Any]:
     """Build and run the cocotb tests; the result is the `sim` part of the verb's result.
 
     With `netlist` (a gate-level run, Icarus only) the design is that netlist plus the sky130
     cell models instead of the emitted RTL, and the build, sim and wave folders are the
-    `icarus-gl` ones. `waves` dumps a wave file; it is copied to `build/waves/` when `keep`
-    (default: when `waves`) or when `keep_on_failure` and a test failed. With `scratch` (a
-    folder in the run folder) the build and sim folders are there and nothing is kept under
-    `build/`: the reference RTL run of a gate-level failure report. For a gate-level or scratch
-    run the wave file's path is in the private key `wave_file`, which the caller removes.
+    `icarus-gl` ones. With `hdl_sources` the listed Verilog files replace the emitted RTL
+    (used to simulate a mutant; include `test/tb.v`). `waves` dumps a wave file; it is copied
+    to `build/waves/` when `keep` (default: when `waves`) or when `keep_on_failure` and a test
+    failed. With `scratch` (a folder in the run folder) the build and sim folders are there
+    and nothing is kept under `build/`: the reference RTL run of a gate-level failure report,
+    and each mutant of `check_mutation`. For a gate-level or scratch run the wave file's path
+    is in the private key `wave_file`, which the caller removes. `always` forces a rebuild
+    (default: Icarus always rebuilds; Verilator reuses the build).
     """
+    if hdl_sources is not None and netlist is not None:
+        raise ValueError("hdl_sources and netlist cannot both be set")
     keep = waves if keep is None else keep
+    rebuild = simulator == "icarus" if always is None else always
     test_dir = WORK / "test"
     out_dir = run_dir / "out"
     key = GL_KEY if netlist is not None else simulator
@@ -304,7 +312,9 @@ def simulate(
     if simulator == "verilator" and waves:
         build_args.append("--trace-fst")
     defines: dict[str, str] = {}
-    if netlist is None:
+    if hdl_sources is not None:
+        sources = list(hdl_sources)
+    elif netlist is None:
         sources = [out_dir / "project.v", out_dir / f"{name}.v", test_dir / "tb.v"]
     else:
         models = [Path(CELL_MODEL_DIR) / model for model in CELL_MODELS]
@@ -329,7 +339,7 @@ def simulate(
             build_args=build_args,
             defines=defines,
             waves=waves,
-            always=simulator == "icarus",
+            always=rebuild,
             log_file=build_log,
         )
     except (RuntimeError, SystemExit) as exc:

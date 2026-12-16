@@ -65,10 +65,17 @@ def _verb_equiv(request: dict[str, Any]) -> dict[str, Any]:
     return equiv.run(request)
 
 
+def _verb_mutate(request: dict[str, Any]) -> dict[str, Any]:
+    from siliconsmith.worker import mutate
+
+    return mutate.run(request)
+
+
 VERBS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "emit": _verb_emit,
     "equiv": _verb_equiv,
     "info": _verb_info,
+    "mutate": _verb_mutate,
     "selftest": _verb_selftest,
     "synth": _verb_synth,
     "test": _verb_test,

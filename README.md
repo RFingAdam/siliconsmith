@@ -38,7 +38,7 @@ Every chip tool runs inside one pinned Docker image, so you install only Python 
 
 New to digital design? Start with the [beginner guide](docs/beginner-guide.md). It is written for
 engineers who know RF and analog hardware and are new to digital design. Unfamiliar word (RTL,
-lint, netlist, DRC, LVS)? The [glossary](docs/glossary.md) explains 42 terms in plain English.
+lint, netlist, DRC, LVS)? The [glossary](docs/glossary.md) explains 44 terms in plain English.
 
 ## See it work
 
@@ -103,7 +103,7 @@ flowchart TB
     end
     subgraph check ["Step 2: the tools check"]
         direction LR
-        sim["run_tests<br/>lint, then Icarus<br/>and Verilator"] --> synth["synthesize<br/>sky130 gates,<br/>area, size"] --> gl["run_tests gl=true<br/>same tests<br/>on the gates"] --> equiv["check_equivalence<br/>gates match<br/>the RTL"] --> status["status<br/>validation table;<br/>you approve the spec"]
+        sim["run_tests<br/>lint, then Icarus<br/>and Verilator"] --> synth["synthesize<br/>sky130 gates,<br/>area, size"] --> gl["run_tests gl=true<br/>same tests<br/>on the gates"] --> equiv["check_equivalence<br/>gates match<br/>the RTL"] --> mut["check_mutation<br/>do the tests<br/>catch faults?"] --> status["status<br/>validation table;<br/>you approve the spec"]
     end
     subgraph later ["Not built yet"]
         direction LR
@@ -120,7 +120,7 @@ for one) and goes back to step 1. The parts:
   structured details (lint findings with file and line, expected and actual values) and hints
   for the next step. A bad argument comes back as a tool error that says what to do.
 - **Skills**: seven playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
-  `cocotb2-tests`, `debug-timing`, `debug-drc`) and a 42-term plain-English glossary. The agent
+  `cocotb2-tests`, `debug-timing`, `debug-drc`) and a 44-term plain-English glossary. The agent
   reads them through the `explain` tool, as MCP prompts and resources, or as files copied by
   `siliconsmith install-skills`. There is one copy of the text, in the package.
 - **A pinned toolchain image** with Icarus Verilog, Verilator, Yosys, cocotb, Amaranth, MyHDL and
@@ -132,7 +132,7 @@ for one) and goes back to step 1. The parts:
   limits on memory (4 GB), CPUs (2) and processes (512). Your design and tests are mounted
   read-only; only the project's `build/` folder is writable.
 - **A validation ledger.** Each check records what it ran against. `status` turns that into a
-  12-row table (pass, fail, stale, not run, not available) and writes it to the project's
+  13-row table (pass, fail, stale, not run, not available) and writes it to the project's
   `docs/verification.md`. When a file changes, the checks that depend on it turn **stale**.
 - **An owner step.** Only you approve the spec, with `siliconsmith approve` in a terminal. No
   tool can do it.
@@ -333,7 +333,7 @@ says what you want, run `siliconsmith approve <project folder>`.
 
 ## Tools
 
-The server offers 18 tools today.
+The server offers 19 tools today.
 
 | Tool | What it does |
 | --- | --- |
@@ -349,6 +349,7 @@ The server offers 18 tools today.
 | `inspect_waves` | Shows how chosen signals changed in a kept wave file, as a short table (RTL or gate-level). |
 | `synthesize` | Builds the design from sky130 standard cells with Yosys, following the LibreLane 3.0.14 recipe that Tiny Tapeout uses. Reports cells (flip-flops vs logic), area, top cell types and an estimated tile utilization. Catches loops, double drivers, undriven outputs, cells Tiny Tapeout forbids, and designs far too big for the tile. |
 | `check_equivalence` | Proves that the sky130 gates do what the RTL does, as Yosys reads it. A difference names the output bit and clock cycle; "not proven" says why and is never a pass. It refuses, by name and line, the common constructs that a simulator and synthesis read differently, so run gate-level simulation as well. |
+| `check_mutation` | Injects faults (Yosys `mutate`) into the core and reruns the cocotb tests. `ok` is true only when the original tests pass and they catch at least 70% of the scored sample. Survivors are named so the tests can be strengthened. |
 | `export_tt` | Writes a Tiny Tapeout repo to `export/tt/` (fixed path, no `repo_dir`). `info.yaml` and `docs/info.md` come from `spec.yaml`. Never orders or submits a shuttle; you push by hand. |
 | `job_status` | Polls a long-running detached job (layout, later) by `job_id`. The start call returns at once; this still works after the MCP server restarts. |
 | `job_wait` | Waits on a job and sends progress notifications so the client does not time out. Returns after 60 s by default if the job is still running; call it again. |
@@ -379,8 +380,8 @@ Siliconsmith is built to tell you what has been checked and what has not.
   recorded for the current files. A test run with a filter never counts as a full run, and a
   changed file turns its checks stale.
 - **A green table means the agent's own tests pass.** It does not mean the tests are strong. The
-  demos use a held-out reference test for exactly that reason, and a weak-test (mutation) check
-  is planned for M4.
+  demos use a held-out reference test for exactly that reason, and `check_mutation` injects
+  faults to show when the tests would still pass.
 - **Equivalence is about synthesis, not simulation.** `check_equivalence` proves the gates match the
   RTL as Yosys reads it. A few constructs a simulator reads differently are refused by name; the
   rest (for example an out-of-range index) are left to gate-level simulation, which is why the
@@ -451,7 +452,7 @@ extract it with `docker create` and `docker cp` (see `OFFER.txt`).
 | Document | What it is for |
 | --- | --- |
 | [docs/beginner-guide.md](docs/beginner-guide.md) | Start here if you are new to digital design: the loop, what each check proves, approving a spec. |
-| [docs/glossary.md](docs/glossary.md) | 42 terms (RTL, latch, netlist, utilization, DRC, ...) in plain English, with RF comparisons. |
+| [docs/glossary.md](docs/glossary.md) | 44 terms (RTL, latch, netlist, utilization, DRC, ...) in plain English, with RF comparisons. |
 | [docs/demos/README.md](docs/demos/README.md) | The recorded agent sessions, how they are isolated and verified, and every attempt. |
 | [docs/README.md](docs/README.md) | Index of all the documentation, with a suggested reading order. |
 | [PLAN.md](PLAN.md) | Architecture, threat model, validation sequence, and every milestone with its acceptance criteria. |
