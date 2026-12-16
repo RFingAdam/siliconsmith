@@ -167,8 +167,12 @@ GENERATOR_MODULES = [
     "scaffold.py",
     "wrapper.py",
     "status.py",
+    "jobs.py",
     "worker/wrapper_gen.py",
     "worker/emit.py",
+    "install_skills.py",
+    "plugin.py",
+    "mcp_skills.py",
     "acoustic/spice.py",
 ]
 

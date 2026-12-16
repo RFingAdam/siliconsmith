@@ -27,8 +27,10 @@ that a comment hid from the emit lint (the RTL linted again without its comments
 block that can read a signal before it writes it on some path, a parameter with an x or z bit, a
 parameter value that the simulator Icarus works out differently, or to the same value with
 another width or sign (an untyped `8'hff + 8'h00` is 9 bits wide in Icarus, 8 in Verilator and
-the gates), a different elaboration, a call with constant arguments of a function that selects
-at a computed index not proven inside the range or divides by a value not proven nonzero
+the gates), or that Yosys elaborates to another value or width than the simulator
+(`equiv_elab.disagreement` / `shape_disagreement`), a different elaboration, a call with
+constant arguments of a function that selects at a computed index not proven inside the range
+or divides by a value not proven nonzero
 (`equiv_tree.constant_call`), a constant function argument or cast operand narrower than the
 input or cast that can carry, which Yosys 0.62 works out at its own width, also the value of a
 typedef-typed parameter, and a generate loop that starts or steps with fewer than 32 bits
@@ -44,9 +46,12 @@ real parameter override, which Yosys passes to the instance with six decimals; a
 mixed into a signal expression, `ui_in == 2.5`; a select outside the range inside a constant
 function, also in a parameter's value, which Yosys 0.62 evaluates to an undefined value, so the
 gates can differ even where Icarus and Verilator agree and the verdict can change with unrelated
-edits; only a parameter value on which the simulator and Verilator disagree is refused, as an
-untyped localparam that overflows is, which Icarus makes wider; `$bits` is unsigned in Icarus and
-signed in Verilator and Yosys, so `$bits(x) > -1` differs), an untyped localparam that Verilator
+edits; a parameter value or width that Yosys elaborates differently from the simulator is
+refused (`equiv_elab.disagreement` / `shape_disagreement`); a select outside the range
+inside a constant function that never appears as a dumped parameter is not; an
+untyped localparam that overflows is refused, which Icarus makes wider; `$bits` is unsigned in
+Icarus and signed in Verilator and Yosys, so `$bits(x) > -1` differs), an untyped localparam that
+Verilator
 and the gates make exactly 32 bits wide and Icarus wider, computed with an unsized number or with
 sized 32-bit numbers (`W - 1` and `32'hffff_ffff + 32'h0` have 33 bits there: a concatenation,
 `$bits`, `^` or an expression that overflows 32 bits sees it; `equiv_icarus.shape_disagreement`
@@ -970,6 +975,11 @@ def _tree_checks(r: _Run, sources: list[tuple[str, str]], name: str) -> dict[str
     5. `equiv_elab.unmatched`: every block and call Yosys keeps must be in Verilator's tree
        (they can elaborate a constant that is x, such as `1/0`, differently; Verilator drops a
        call that a constant makes dead), and no function is called by a hierarchical name.
+       Then `equiv_elab.disagreement` / `equiv_elab.shape_disagreement`: each parameter's
+       value and width as Yosys elaborated it (`write_rtlil` after `hierarchy`) must match
+       the simulator's. Icarus vs Verilator already compared; this catches a value or width
+       Yosys 0.62 folds differently from both (`typeparam`, a 9-bit Icarus and Verilator
+       width that Yosys keeps as 8). An empty dump is fail-closed.
     6. `equiv_tree.impure_function`: a function may read only its arguments.
     7. `equiv_tree.early_read`: a combinational block may not read a signal before it writes it
        on any path through the block (the ALWCOMBORDER pass, `_comb_order`, runs after this as
@@ -1077,7 +1087,7 @@ def _tree_checks(r: _Run, sources: list[tuple[str, str]], name: str) -> dict[str
     for root in (unknown, condition):
         if root is not None:
             return refuse("guard_sim_synth_differ", f"{root.sentence}.")
-    simulator, simulated = _icarus_checks(r, cleaned, name, values, shapes, valued)
+    simulator, simulated, sim_shapes = _icarus_checks(r, cleaned, name, values, shapes, valued)
     r.timed("tree", t0)  # the Verilator and the Icarus run
     if simulator is not None:
         return simulator
@@ -1118,12 +1128,15 @@ def _tree_checks(r: _Run, sources: list[tuple[str, str]], name: str) -> dict[str
             raise equiv_elab.ElabError("the elaborated RTLIL is unreadable")
         differ = equiv_elab.unmatched(tree, meta, rtlil, cleaned)
         yosys_vs = equiv_elab.disagreement(rtlil, simulated, list(cleaned))
+        yosys_shape = equiv_elab.shape_disagreement(rtlil, sim_shapes, list(cleaned))
     except (OSError, ValueError, equiv_elab.ElabError, equiv_tree.TreeError, RecursionError) as exc:
         return unreadable(f"{type(exc).__name__}: {exc}", what)
     if differ is not None:
         return refuse("guard_sim_synth_differ", differ)
     if yosys_vs is not None:
         return refuse("guard_sim_synth_differ", yosys_vs)
+    if yosys_shape is not None:
+        return refuse("guard_sim_synth_differ", yosys_shape)
     if found is not None:
         return refuse("guard_sim_synth_differ", f"{found.sentence}.")
     if early is not None:
@@ -1283,7 +1296,7 @@ def _icarus_checks(
     values: equiv_tree.ParamValues,
     shapes: equiv_tree.ParamShapes,
     valued: frozenset[equiv_tree.ParamKey],
-) -> tuple[dict[str, Any] | None, equiv_tree.ParamValues]:
+) -> tuple[dict[str, Any] | None, equiv_tree.ParamValues, equiv_tree.ParamShapes]:
     """A `not_proven` verdict if the simulator (Icarus) elaborates a constant of the RTL to a
     value with an x or z bit, or a parameter to other values than Verilator did (`values`, from
     its tree, instance by instance) or to the same values with another width or sign
@@ -1309,7 +1322,8 @@ def _icarus_checks(
       in practice: the worker runs inside the toolchain image, which holds Icarus).
 
     Also returns the simulator's parameter values (`equiv_icarus.parameter_values`; empty when
-    it gave none), for `equiv_tree.agreed_values`."""
+    it gave none), for `equiv_tree.agreed_values`, and their widths (`parameter_shapes`) for
+    the Yosys-vs-simulator comparison (#67)."""
     folder = r.scratch / "sim_elab"
     folder.mkdir(parents=True, exist_ok=True)
     for fname, text in cleaned.items():
@@ -1322,12 +1336,19 @@ def _icarus_checks(
     global _guard_timeout_s
     _guard_timeout_s = r.clock.remaining()
     run = _run_icarus(command, folder)
+    empty: equiv_tree.ParamShapes = {}
     if run is None:
         log.warning("iverilog could not be started: the simulator's constants were not checked")
-        return None, {}
+        return None, {}, empty
 
-    def refuse(reason: str, sentence: str) -> tuple[dict[str, Any], equiv_tree.ParamValues]:
-        return r.verdict("not_proven", reason, f"Could not prove equivalence: {sentence}"), {}
+    def refuse(
+        reason: str, sentence: str
+    ) -> tuple[dict[str, Any], equiv_tree.ParamValues, equiv_tree.ParamShapes]:
+        return (
+            r.verdict("not_proven", reason, f"Could not prove equivalence: {sentence}"),
+            {},
+            empty,
+        )
 
     if run.timed_out:
         return refuse(
@@ -1356,13 +1377,12 @@ def _icarus_checks(
         )
     try:
         simulated = equiv_icarus.parameter_values(vvp, ours)
+        simulated_shapes = equiv_icarus.parameter_shapes(vvp, ours)
         found = (
             equiv_icarus.x_parameter(vvp, ours)
             or equiv_icarus.x_select(run.output, ours)
             or equiv_icarus.disagreement(simulated, values, ours)
-            or equiv_icarus.shape_disagreement(
-                equiv_icarus.parameter_shapes(vvp, ours), shapes, ours
-            )
+            or equiv_icarus.shape_disagreement(simulated_shapes, shapes, ours)
             or equiv_icarus.uncompared(simulated, values, valued, ours)
         )
     except equiv_icarus.IcarusError as exc:
@@ -1372,7 +1392,7 @@ def _icarus_checks(
         )
     if found is not None:
         return refuse("guard_sim_synth_differ", f"{found.sentence}.")
-    return None, simulated
+    return None, simulated, simulated_shapes
 
 
 def check(

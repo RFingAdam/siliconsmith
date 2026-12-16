@@ -467,3 +467,80 @@ def test_yosys_vs_simulator_disagreement_names_the_parameter() -> None:
     assert "value 0 in a simulator (Icarus) but 255 in Yosys" in got
     agree: et.ParamValues = {("core.v", 6, "M"): [(("tt_um_core", "core"), 255)]}
     assert ee.disagreement(rtlil, agree, ["core.v"]) is None
+
+
+def test_a_signed_rtlil_constant_is_read() -> None:
+    rtlil = 'module \\top\n  attribute \\src "core.v:4.3-4.20"\n  parameter \\N 4\'s1000\nend\n'
+    got = ee.parameters(rtlil)
+    assert got == [ee.YosysParam("core.v", 4, "N", 8, 4)]
+
+
+def test_an_integer_minus_one_matches_the_simulator() -> None:
+    """`localparam integer M = -1`: Icarus's signed -1 is 32 ones in Yosys."""
+    rtlil = (
+        'module \\top\n  attribute \\src "core.v:6.3-6.40"\n'
+        "  parameter \\M 32'" + "1" * 32 + "\nend\n"
+    )
+    sim: et.ParamValues = {("core.v", 6, "M"): [(("tt_um_core", "core"), -1)]}
+    assert ee.disagreement(rtlil, sim, ["core.v"]) is None
+    shapes: et.ParamShapes = {("core.v", 6, "M"): [(("tt_um_core", "core"), (32, True))]}
+    assert ee.shape_disagreement(rtlil, shapes, ["core.v"]) is None
+
+
+def test_yosys_xz_in_a_parameter_is_refused() -> None:
+    rtlil = 'module \\top\n  attribute \\src "core.v:6.3-6.20"\n  parameter \\Q 4\'xx01\nend\n'
+    sim: et.ParamValues = {("core.v", 6, "Q"): [(("tt_um_core", "core"), 0)]}
+    got = ee.disagreement(rtlil, sim, ["core.v"])
+    assert got is not None and "parameter `Q`" in got and "x or z bit" in got
+
+
+def test_yosys_vs_simulator_width_disagreement_names_the_parameter() -> None:
+    """wcat: the numbers agree (255) and Icarus is 9 bits where Yosys keeps 8."""
+    rtlil = (
+        'module \\top\n  attribute \\src "core.v:14.3-14.20"\n  parameter \\M 8\'11111111\nend\n'
+    )
+    sim: et.ParamValues = {("core.v", 14, "M"): [(("tt_um_core", "core"), 255)]}
+    shapes: et.ParamShapes = {("core.v", 14, "M"): [(("tt_um_core", "core"), (9, False))]}
+    assert ee.disagreement(rtlil, sim, ["core.v"]) is None
+    got = ee.shape_disagreement(rtlil, shapes, ["core.v"])
+    assert got is not None and "parameter `M`" in got
+    assert "9 bits in a simulator (Icarus) and 8 bits in Yosys" in got
+    same: et.ParamShapes = {("core.v", 14, "M"): [(("tt_um_core", "core"), (8, False))]}
+    assert ee.shape_disagreement(rtlil, same, ["core.v"]) is None
+
+
+def test_a_32_bit_yosys_width_that_icarus_makes_wider_passes() -> None:
+    """wint: Yosys and Verilator keep 32 bits; Icarus is 33. Taught code, used as a number."""
+    rtlil = (
+        'module \\top\n  attribute \\src "core.v:8.3-8.20"\n'
+        "  parameter \\W 32'" + "0" * 31 + "1\nend\n"
+    )
+    shapes: et.ParamShapes = {("core.v", 8, "W"): [(("tt_um_core", "core"), (33, True))]}
+    assert ee.shape_disagreement(rtlil, shapes, ["core.v"]) is None
+
+
+def test_typeparam_value_differs_from_the_simulator() -> None:
+    """Round 27 typeparam: Yosys 0.62 folds `localparam byte_t K = LAST + 4'd1` at 4 bits (0)."""
+    rtlil = 'module \\top\n  attribute \\src "core.v:18.3-18.40"\n  parameter \\K 4\'0000\nend\n'
+    sim: et.ParamValues = {("core.v", 18, "K"): [(("tt_um_core", "core"), 16)]}
+    got = ee.disagreement(rtlil, sim, ["core.v"])
+    assert got is not None and "parameter `K`" in got
+    assert "value 16 in a simulator (Icarus) but 0 in Yosys" in got
+
+
+def test_clogarg_values_and_widths_that_agree_pass() -> None:
+    """clogarg / enumcast / clogrange: Yosys and Icarus agree, so the comparison lets them
+    through."""
+    rtlil = (
+        'module \\top\n  attribute \\src "core.v:12.3-12.40"\n'
+        "  parameter \\AW 32'" + "0" * 28 + "0100\nend\n"
+    )
+    sim: et.ParamValues = {("core.v", 12, "AW"): [(("tt_um_core", "core"), 4)]}
+    shapes: et.ParamShapes = {("core.v", 12, "AW"): [(("tt_um_core", "core"), (32, True))]}
+    assert ee.disagreement(rtlil, sim, ["core.v"]) is None
+    assert ee.shape_disagreement(rtlil, shapes, ["core.v"]) is None
+
+
+def test_an_empty_dump_fails_closed_for_width_too() -> None:
+    with pytest.raises(ee.ElabError):
+        ee.shape_disagreement("", {}, ["core.v"])
