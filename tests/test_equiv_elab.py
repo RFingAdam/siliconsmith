@@ -399,6 +399,18 @@ def test_a_positional_port_to_an_array_element_is_a_port() -> None:
     assert ee.anchor(text, 3, 4) == ee.Anchor("port", "b", 3, 5)
 
 
+def test_a_positional_concat_is_not_a_port() -> None:
+    """#69 neighbour: `sub u ({arr[0]});` cannot be placed (Yosys cannot name the connection)."""
+    text = "module m;\n  sub u ({arr[0]});\nendmodule"
+    # col 10 is `{` (`  sub u ({arr[0]});`)
+    assert ee.anchor(text, 2, 10) is None
+    # `{hi, lo}` is the same: the `{` is not a port name
+    assert ee.anchor("module m;\n  sub u ({hi, lo});\nendmodule", 2, 10) is None
+    # `assign {arr[0][0], arr[0][7:1]} = d;` is an `other` (posarrx): not a known kind
+    assign = "module m;\n  assign {arr[0][0], arr[0][7:1]} = d;\nendmodule"
+    assert ee.anchor(assign, 2, 3) == ee.Anchor("other", "assign", 2, 3)
+
+
 def test_a_dead_call_inside_an_always_is_skipped() -> None:
     """#69: Yosys emits a process for a dead call inside an always Verilator keeps; skip it."""
     text = {
