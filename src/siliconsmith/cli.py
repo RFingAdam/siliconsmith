@@ -5,6 +5,7 @@
 
 `server` starts the MCP server. `status <dir>` prints the validation table and rewrites
 `docs/verification.md`. `approve <dir>` is the owner's approval of the spec; it needs a terminal.
+`install-skills` copies the packaged playbooks into a Claude Code, Codex or Cursor skills folder.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from siliconsmith._version import __version__
+from siliconsmith.install_skills import CLIENTS, install_for_client
 
 if TYPE_CHECKING:
     from siliconsmith.project import Project
@@ -32,6 +34,27 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser(
         "server",
         help="run the MCP server over stdio or streamable HTTP (see `siliconsmith server --help`)",
+    )
+    install = sub.add_parser(
+        "install-skills",
+        help="copy the packaged skills into a Claude Code, Codex or Cursor skills folder",
+        description=(
+            "Copy Siliconsmith's SKILL.md playbooks from the package into an agent's skills "
+            "folder. Without --user the files go in this directory (.claude/skills, "
+            ".cursor/skills or .agents/skills). With --user they go in the home-directory "
+            "folder (~/.claude/skills, ~/.cursor/skills or ~/.codex/skills)."
+        ),
+    )
+    install.add_argument(
+        "--client",
+        required=True,
+        choices=CLIENTS,
+        help="which agent's skills folder to write",
+    )
+    install.add_argument(
+        "--user",
+        action="store_true",
+        help="install into the home-directory skills folder (all projects), not this directory",
     )
     for name, text in (
         ("status", "show which validation steps pass and write docs/verification.md"),
@@ -102,6 +125,18 @@ def _approve(directory: str) -> int:
     return approve_project(project, stdin=sys.stdin, stdout=sys.stdout)
 
 
+def _install_skills(client: str, user: bool) -> int:
+    dest, written = install_for_client(client, user=user)
+    if not written:
+        print("siliconsmith: no skills found in the package", file=sys.stderr)
+        return 1
+    where = "user" if user else "project"
+    print(f"Installed {len(written)} {where} skills for {client} into {dest}")
+    for path in written:
+        print(f"  {path.parent.name}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args_list = list(sys.argv[1:] if argv is None else argv)
     if args_list[:1] == ["server"]:
@@ -115,6 +150,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _status(args.dir, args.image)
     if args.command == "approve":
         return _approve(args.dir)
+    if args.command == "install-skills":
+        return _install_skills(args.client, args.user)
     parser.print_help()
     return 0
 
