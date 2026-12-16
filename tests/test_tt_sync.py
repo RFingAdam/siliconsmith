@@ -91,7 +91,7 @@ def test_sync_after_spec_change(tmp_path: Path) -> None:
     project = make(tmp_path)
     (project.dir / "spec.yaml").write_text(spec_text(50_000_000, 'tiles: "2x2"\n'))
     result = sync_spec_files(project)
-    assert result.ok and sorted(result.changed) == ["info.yaml", "src/config.json"]
+    assert result.ok and sorted(result.changed) == ["docs/info.md", "info.yaml", "src/config.json"]
     assert '"CLOCK_PERIOD": 20,' in (project.dir / "src/config.json").read_text()
     text = (project.dir / "info.yaml").read_text()
     assert text.startswith("# Tiny Tapeout project information")
@@ -99,7 +99,13 @@ def test_sync_after_spec_change(tmp_path: Path) -> None:
     info = yaml.safe_load(text)
     assert info["project"]["clock_hz"] == 50_000_000 and info["project"]["tiles"] == "2x2"
     assert info["pinout"]["uo[0]"] == "out bit"
-    assert info["project"]["top_module"] == "tt_um_chip"  # other values are kept
+    assert info["project"]["top_module"] == "tt_um_chip"
+    assert info["project"]["source_files"] == ["project.v", "chip.v"]
+    assert info["project"]["title"] == "Chip"
+    assert info["project"]["description"] == "A chip."
+    docs = (project.dir / "docs" / "info.md").read_text()
+    assert "| uo_out[0] | output | out bit |" in docs
+    assert "**R1.** Does a thing." in docs
     again = sync_spec_files(project)
     assert again.ok and again.changed == []  # nothing to do the second time
 
@@ -140,7 +146,11 @@ async def test_write_spec_syncs_and_warns(tmp_path: Path) -> None:
         assert res.structured_content is not None
         out = res.structured_content
         assert out["ok"] is True
-        assert out["details"]["synced_files"] == ["src/config.json", "info.yaml"]
+        assert sorted(out["details"]["synced_files"]) == [
+            "docs/info.md",
+            "info.yaml",
+            "src/config.json",
+        ]
         assert any("66 MHz" in w for w in out["details"]["warnings"])
         assert "Warning:" in out["summary"] and "tiles 1x2" in out["summary"]
         bad = await client.call_tool(

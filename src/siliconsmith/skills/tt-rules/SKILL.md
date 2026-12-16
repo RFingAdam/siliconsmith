@@ -40,7 +40,7 @@ A 1x1 tile is 161.00 x 111.52 um, roughly a thousand gates of logic in the stand
 
 The size is `tiles` in `spec.yaml` (default `"1x1"`; a wrong value lists the allowed ones). Never change `tiles` yourself: ask the owner, or in a headless run keep the current tile and write the assumption to `open_questions` (for example "needs a bigger tile than 1x1; owner to decide").
 
-The tools copy `clock_hz` and `tiles` into `src/config.json` and `info.yaml` for you; you cannot edit those two files.
+The tools copy `clock_hz`, `tiles`, pinout, `top_module` and `source_files` into `info.yaml`, the clock into `src/config.json`, and the pin table and test steps into `docs/info.md`; you cannot edit those files. Change them in `spec.yaml` with `write_spec`.
 
 ## Utilization
 
@@ -65,5 +65,5 @@ Tiny Tapeout's flow keeps some sky130 cells out of designs: cells that fail the 
 
 - A working 2.4 GHz radio (for example Bluetooth) is not realistic on any Tiny Tapeout tile, digital or analog. The sky130 RF models are limited, the Tiny Tapeout pads and package are not made for GHz signals, and the area is tiny. Digital tiles hold digital logic only. Small analog blocks such as an oscillator, a VCO or a low-noise amplifier are the realistic targets of the later analog track.
 - SAW and BAW filters have no open fabrication path in this project.
-- Passing simulation is not working silicon.
+- Passing simulation is not working silicon. `export_tt` writes a Tiny Tapeout-shaped folder at `export/tt/`; that is not a tapeout.
 - Submitting to a shuttle, and paying for it, is always done by the owner by hand. Never try to order or submit anything.
