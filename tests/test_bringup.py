@@ -198,7 +198,8 @@ def test_syntax_error_is_skipped() -> None:
 def test_cli_has_no_bringup_command() -> None:
     parser = build_parser()
     sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
-    assert set(sub.choices) == {"server", "status", "approve"}
+    assert "bringup" not in sub.choices
+    assert set(sub.choices) == {"server", "status", "approve", "install-skills"}
 
 
 def test_check_waits_never_imports_the_file() -> None:
