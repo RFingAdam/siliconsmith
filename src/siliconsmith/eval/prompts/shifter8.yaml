@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Prompt adapted from RTLLM (MIT) right_shifter for Tiny Tapeout pins.
+
+id: shifter8
+title: 8-bit right shifter
+project: shifter8
+frontend: verilog
+source:
+  name: RTLLM
+  license: MIT
+  url: https://github.com/hkust-zhiyao/RTLLM
+  problem: right_shifter
+  attribution: >
+    Adapted from RTLLM (MIT) problem right_shifter
+    (https://github.com/hkust-zhiyao/RTLLM). Ports rewritten onto the Tiny Tapeout
+    pin map (ui_in, uo_out).
+prompt: |
+  Use the Siliconsmith MCP tools. create_project name shifter8, frontend verilog,
+  author "Benchmark", description "8-bit right shifter".
+
+  Design an 8-bit right shift register as core module shifter8. Reset (rst_n=0)
+  clears uo_out to 0. On each rising clk while rst_n is 1, shift uo_out right by
+  one bit and insert ui_in[0] as the new MSB (uo_out[7]). Drive uio_oe and uio_out
+  to 0.
+
+  Write spec.yaml (10 MHz, 1x1). Write cocotb 2.x tests that reset, shift in a
+  known 8-bit pattern one bit per cycle (MSB first), and check uo_out each cycle.
+  Then write the Verilog, emit_verilog, and run_tests on icarus until they pass.
