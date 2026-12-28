@@ -158,6 +158,6 @@ Ask the agent to `explain('analog-reality')` for the same split and the same hon
 - [Glossary](glossary.md): every term used here, with RF comparisons.
 - The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc`, `analog-reality` and `acoustic-reality`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist. `analog-reality` is the analog/RF split and honesty rules. The acoustic skill is simulation only: no SAW/BAW fab.
 - The analog/RF issues: https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf
-- [Acoustic reality](acoustic-reality.md): SAW/BAW devices, solvers, and why this track will not fabricate them.
+- [Acoustic reality](acoustic-reality.md): SAW/BAW devices, solvers, and why this track will not fabricate them. openEMS is electromagnetic FDTD only; it does not simulate piezoelectric SAW/BAW ([scope](../examples/acoustic/openems-scope/README.md)).
 - [Shuttle guide](shuttle-guide.md): how you pick a Tiny Tapeout run and pay by hand.
 - [README](../README.md): install and agent setup.
