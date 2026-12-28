@@ -132,7 +132,8 @@ def test_cocotb_runs_fibonacci_onto_uo_out() -> None:
     assert report.error is None
     names = {t.name: t.covers for t in report.tests}
     assert "test_fibonacci_10_on_uo_out" in names
-    assert "test_fibonacci_0_and_1" in names
+    assert "test_fibonacci_0" in names
+    assert "test_fibonacci_1" in names
     assert "test_fibonacci_13_and_halt_stays" in names
     covered = set(report.covered_ids())
     assert covered == {"R1", "R2", "R3"}

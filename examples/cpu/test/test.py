@@ -28,8 +28,14 @@ def fib(n: int) -> int:
 
 
 async def start(dut, n: int) -> None:
-    """Start a 10 MHz clock and latch n on ui_in[3:0] while reset is held."""
+    """Start a 10 MHz clock and latch n on ui_in[3:0] while reset is held.
+
+    Wait for a falling edge before driving pins: a previous ReadOnly sample in
+    the same test (or a prior cocotb test in one Icarus run) would otherwise
+    raise "Attempting settings a value during the ReadOnly phase."
+    """
     cocotb.start_soon(Clock(dut.clk, _period_ns(CLOCK_HZ), unit="ns").start())
+    await FallingEdge(dut.clk)
     dut.ena.value = 1
     dut.ui_in.value = n & 0xF
     dut.uio_in.value = 0
@@ -84,9 +90,14 @@ async def test_fibonacci_10_on_uo_out(dut):
 
 
 @cocotb.test()
-async def test_fibonacci_0_and_1(dut):
+async def test_fibonacci_0(dut):
     """Covers: R1, R3"""
     await check_fib(dut, 0)
+
+
+@cocotb.test()
+async def test_fibonacci_1(dut):
+    """Covers: R1, R3"""
     await check_fib(dut, 1)
 
 

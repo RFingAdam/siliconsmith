@@ -20,7 +20,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 EXAMPLE = REPO_ROOT / "examples" / "cpu"
 CPU_TESTS = {
     "test_fibonacci_10_on_uo_out",
-    "test_fibonacci_0_and_1",
+    "test_fibonacci_0",
+    "test_fibonacci_1",
     "test_fibonacci_13_and_halt_stays",
 }
 
