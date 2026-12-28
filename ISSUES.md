@@ -570,9 +570,9 @@ Research and stretch. Design and simulation only. There is no open SAW/BAW fab i
 ## [S0-1] Acoustic reality note
 **Labels:** `track:acoustic` `milestone:S0` `docs` `research`
 **Acceptance criteria**
-- [ ] `docs/` + `src/siliconsmith/skills/acoustic-reality/SKILL.md` explain what SAW/BAW devices are, why they are not CMOS Tiny Tapeout parts, and that this track will not fabricate them.
-- [ ] Each solver is described accurately: Mason/BVD are equivalent-circuit models we implement; Elmer may do piezoelectric FEM *(to be verified in S1)*; openEMS is EM FDTD, not a piezo acoustic solver.
-- [ ] Licenses point at `THIRD_PARTY_LICENSES.md`.
+- [x] `docs/` + `src/siliconsmith/skills/acoustic-reality/SKILL.md` explain what SAW/BAW devices are, why they are not CMOS Tiny Tapeout parts, and that this track will not fabricate them. *Proof:* `docs/acoustic-reality.md`; `tests/test_acoustic_reality.py`.
+- [x] Each solver is described accurately: Mason/BVD are equivalent-circuit models we implement; Elmer may do piezoelectric FEM *(to be verified in S1)*; openEMS is EM FDTD, not a piezo acoustic solver. *Proof:* `tests/test_acoustic_reality.py`.
+- [x] Licenses point at `THIRD_PARTY_LICENSES.md`. *Proof:* `tests/test_acoustic_reality.py`.
 
 ## [S0-2] Mason / BVD models (our AGPL-3.0-or-later code)
 **Labels:** `track:acoustic` `milestone:S0`

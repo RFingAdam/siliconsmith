@@ -130,11 +130,11 @@ The spec approval is yours. When you have read `spec.yaml` and agree, run `silic
 
 The bring-up tests are **unverified until you run them on the real chip**. Silicon bring-up stays your step; no Siliconsmith tool records a pass for it.
 
-Two honest limits: a working 2.4 GHz radio, such as a Bluetooth transceiver, is not realistic on any Tiny Tapeout tile, digital or analog (the sky130 RF models are limited, the pads and package are not made for GHz signals, and the area is tiny); small analog blocks such as an oscillator, VCO or LNA are the realistic targets of the later analog track. SAW and BAW filters have no open fabrication path in this project.
+Two honest limits: a working 2.4 GHz radio, such as a Bluetooth transceiver, is not realistic on any Tiny Tapeout tile, digital or analog (the sky130 RF models are limited, the pads and package are not made for GHz signals, and the area is tiny); small analog blocks such as an oscillator, VCO or LNA are the realistic targets of the later analog track. SAW and BAW filters have no open fabrication path in this project; see the [acoustic reality note](acoustic-reality.md).
 
 ## Where to look next
 
 - [Glossary](glossary.md): every term used here, with RF comparisons.
-- The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `tt-bringup`, `debug-timing` and `debug-drc`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist.
+- The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc` and `acoustic-reality`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist. The acoustic skill is simulation only: no SAW/BAW fab.
 - [Shuttle guide](shuttle-guide.md): how you pick a Tiny Tapeout run and pay by hand.
 - [README](../README.md): install and agent setup.

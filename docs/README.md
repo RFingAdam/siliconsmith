@@ -7,7 +7,7 @@
 2. [Beginner guide](beginner-guide.md): the design loop in plain English, what each check proves
    and does not prove, synthesis and gate-level simulation explained, and your own steps
    (approving the spec, and submitting by hand).
-3. [Glossary](glossary.md): 50 terms with RF comparisons. Keep it open alongside the beginner
+3. [Glossary](glossary.md): 55 terms with RF comparisons. Keep it open alongside the beginner
    guide and the demos. The `explain` tool serves the same text to your agent.
 4. [Recorded demos](demos/README.md): real agent sessions, start to finish, with how they are
    isolated and verified and a list of every attempt.
@@ -21,6 +21,7 @@
 | [Beginner guide](beginner-guide.md) | For engineers who know RF and analog hardware and are new to digital design. |
 | [Shuttle guide](shuttle-guide.md) | How you pick a Tiny Tapeout run, pay by hand, and run bring-up tests on the demo board. |
 | [Glossary](glossary.md) | Plain-English meanings of the chip-design and Tiny Tapeout terms Siliconsmith uses. |
+| [Acoustic reality](acoustic-reality.md) | What SAW/BAW devices are, why they are not Tiny Tapeout parts, and what each solver can do. Simulation only. |
 | [Recorded demos](demos/README.md) | Headless Claude Code sessions that design a counter with only Siliconsmith's tools. |
 | [PLAN.md](../PLAN.md) | The architecture, the [threat model and sandbox](../PLAN.md#51-threat-model-and-sandbox), the [validation sequence](../PLAN.md#57-validation-sequence), and every milestone with its acceptance criteria. |
 | [ISSUES.md](../ISSUES.md) | Every issue, with acceptance boxes that are ticked as they are met. |
@@ -34,7 +35,7 @@
 
 ## The skills the agent reads
 
-The agent gets its guidance from eight skills, served through the `explain` tool. You can read
+The agent gets its guidance from nine skills, served through the `explain` tool. You can read
 them here too:
 
 - [chip-design-loop](../src/siliconsmith/skills/chip-design-loop/SKILL.md): the whole loop. The
@@ -52,3 +53,5 @@ them here too:
   report (WNS, TNS, worst paths) and the usual fixes.
 - [debug-drc](../src/siliconsmith/skills/debug-drc/SKILL.md): how to read Magic and KLayout DRC
   counts, antenna and placement failures, and the usual size and density fixes.
+- [acoustic-reality](../src/siliconsmith/skills/acoustic-reality/SKILL.md): SAW/BAW devices are
+  not CMOS Tiny Tapeout parts; Mason/BVD, Elmer and openEMS, simulation only.
