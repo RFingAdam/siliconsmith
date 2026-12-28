@@ -56,9 +56,9 @@ for GF180 and IHP too. Digital tiles hold digital logic only.
 
 | SoC block | Role in a Bluetooth-style chip | What this repo can actually build |
 | --- | --- | --- |
-| CPU | Host / link-layer control | A tiny RISC-V or 8-bit core is [M4-4](https://github.com/RFingAdam/siliconsmith/issues/18). Not a Cortex-M, and not a certified stack. |
+| CPU | Host / link-layer control | Tiny RV32E in [`examples/cpu`](../examples/cpu/) ([M4-4](https://github.com/RFingAdam/siliconsmith/issues/18)). Not a Cortex-M, and not a certified stack. |
 | UART, SPI | Host peripherals | Landed digital examples: [`examples/uart`](../examples/uart/), [`examples/spi`](../examples/spi/). |
-| NCO / DDS | Digital IF / modem-adjacent sine | [M4-3](https://github.com/RFingAdam/siliconsmith/issues/17): RF-flavoured digital. Not in `examples/` yet. A DAC that would follow it is analog, and is not this example. |
+| NCO / DDS | Digital IF / modem-adjacent sine | [`examples/nco`](../examples/nco/) ([M4-3](https://github.com/RFingAdam/siliconsmith/issues/17)): RF-flavoured digital sine on `uo_out`. A DAC that would follow it is analog, and is not this example. |
 | Baseband / GFSK modem | Link layer and digital modem | A GFSK modulator is a realistic *slice*, not a filed example. A full Bluetooth stack is out of scope. |
 | Oscillator | Clock / VCO precursor | [A2-1](https://github.com/RFingAdam/siliconsmith/issues/27): ring (or similar) through layout on a TT analog tile. |
 | VCO | Piece of a PLL / synthesizer | [A2-2](https://github.com/RFingAdam/siliconsmith/issues/28): topology and tuning curve from SPICE; layout if it fits. Not a 2.4 GHz Bluetooth synthesizer. |
@@ -81,13 +81,17 @@ processes only, never imported. Analog tools are **not in the image** yet
 These are RTL on digital Tiny Tapeout tiles. They are the digital half of the
 Bluetooth-style split, not a radio:
 
-- **NCO/DDS** ([M4-3](https://github.com/RFingAdam/siliconsmith/issues/17)): a
-  digital sine from a phase accumulator (LUT or CORDIC) on `uo_out`. This is
-  the RF-flavoured digital example. It has not landed in `examples/` yet.
-- **UART** and **SPI**: already in `examples/`. Peripherals a host would use
-  to talk to a modem, not a modem themselves.
-- **Tiny CPU** ([M4-4](https://github.com/RFingAdam/siliconsmith/issues/18)):
-  a processor core for the "Bluetooth SoC" question. Multi-tile, later.
+- **NCO/DDS** ([`examples/nco`](../examples/nco/),
+  [M4-3](https://github.com/RFingAdam/siliconsmith/issues/17)): a digital sine
+  from a phase accumulator (LUT) on `uo_out`. This is the RF-flavoured digital
+  example. It is not a radio, and it does not drive an analog RF pin.
+- **UART** and **SPI**: [`examples/uart`](../examples/uart/),
+  [`examples/spi`](../examples/spi/). Peripherals a host would use to talk to a
+  modem, not a modem themselves.
+- **Tiny CPU** ([`examples/cpu`](../examples/cpu/),
+  [M4-4](https://github.com/RFingAdam/siliconsmith/issues/18)): a processor
+  core for the "Bluetooth SoC" question. Not a Cortex-M and not a Bluetooth
+  stack.
 
 A GFSK modulator or a small FIR/DDC would also fit this half. None of those is
 a certified Bluetooth link layer.

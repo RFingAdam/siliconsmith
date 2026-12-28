@@ -76,7 +76,8 @@ def test_note_does_not_claim_a_radio_or_finished_analog_tools() -> None:
     assert "judgement from the specs" in lower or "judgment from the specs" in lower
     assert "not something we have measured" in lower or "not a measurement" in lower
     assert "not in the image" in lower or "not in this install" in lower
-    assert "examples/nco" not in lower
+    assert "examples/nco" in NOTE
+    assert "examples/cpu" in NOTE
     assert "create_analog_project" in NOTE  # named as planned, not as if it already runs
     assert "do not invent" in lower or "do not pretend" in lower
 

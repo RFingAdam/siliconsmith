@@ -24,7 +24,7 @@ Digital Tiny Tapeout tiles hold digital logic only (`ui_in`, `uo_out`, `uio_*`).
 
 This is a map, not a radio. See `docs/analog-reality.md`.
 
-- **NCO/DDS** ([M4-3](https://github.com/RFingAdam/siliconsmith/issues/17)): RF-flavoured digital sine. Not in `examples/` yet. UART and SPI examples already exist as SoC-style peripherals.
+- **NCO/DDS** (`examples/nco`, [M4-3](https://github.com/RFingAdam/siliconsmith/issues/17)): RF-flavoured digital sine. Not a radio. UART, SPI and a tiny CPU (`examples/cpu`) already exist as SoC-style digital slices.
 - **Oscillator** through layout ([A2-1](https://github.com/RFingAdam/siliconsmith/issues/27)).
 - **VCO** circuit and sim ([A2-2](https://github.com/RFingAdam/siliconsmith/issues/28)).
 - **LNA** circuit and sim ([A2-3](https://github.com/RFingAdam/siliconsmith/issues/29)). A Bluetooth-quality 2.4 GHz LNA on a TT analog tile is not the bar.
