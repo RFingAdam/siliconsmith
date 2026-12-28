@@ -5,7 +5,8 @@ orders a shuttle, never submits a design, and never pays.** You do those steps b
 Tapeout's own website.
 
 Prices, closing dates and remaining slots change. This page does not quote a current price or a
-current close date. Look them up when you decide.
+current close date. Look them up when you decide. A dated snapshot of the calculator default
+view is in [Your first chip](first-chip.md#cost). Re-check the calculator before any order.
 
 ## What a shuttle is
 
