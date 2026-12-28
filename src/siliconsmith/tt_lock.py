@@ -24,6 +24,24 @@ def tt_lock_path() -> Path:
     )
 
 
+def librelane_image(data: dict[str, Any] | None = None) -> str:
+    """Pinned LibreLane image reference (`name:tag@sha256:...`) from `tt.lock`."""
+    lock = data if data is not None else load_tt_lock()
+    ll = lock.get("librelane")
+    if not isinstance(ll, dict):
+        raise ValueError("tt.lock is missing librelane")
+    image = ll.get("image")
+    version = ll.get("version")
+    digest = ll.get("digest")
+    if not isinstance(image, str) or not image:
+        raise ValueError("tt.lock is missing librelane.image")
+    if not isinstance(version, str) or not version:
+        raise ValueError("tt.lock is missing librelane.version")
+    if not isinstance(digest, str) or not digest.startswith("sha256:") or len(digest) != 71:
+        raise ValueError("tt.lock librelane.digest is not a sha256 digest")
+    return f"{image}:{version}@{digest}"
+
+
 def load_tt_lock() -> dict[str, Any]:
     """The Tiny Tapeout pins. Raises if the file is missing or the required keys are not there."""
     path = tt_lock_path()

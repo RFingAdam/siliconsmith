@@ -118,6 +118,18 @@ def test_argv_never_mounts_the_docker_socket_or_publishes_ports() -> None:
     assert "--network host" not in text
 
 
+def test_argv_entrypoint_runs_the_worker_under_that_binary() -> None:
+    argv = argv_for(entrypoint="python3", verb="render")
+    assert argv[argv.index("--entrypoint") + 1] == "python3"
+    assert argv[-4:] == [IMAGE, "-m", "siliconsmith.worker", "render"]
+    assert "python" not in argv[-6:]
+
+
+def test_argv_refuses_a_path_entrypoint() -> None:
+    with pytest.raises(ValueError, match="entrypoint"):
+        argv_for(entrypoint="/bin/sh")
+
+
 def test_argv_rootless_has_no_user_flag() -> None:
     assert "--user" not in argv_for(user=None)
     assert argv_for(user=(5, 6))[argv_for(user=(5, 6)).index("--user") + 1] == "5:6"
