@@ -31,6 +31,7 @@ TOOL_MODULES: tuple[str, ...] = (
     "job_wait",
     "job_cancel",
     "read_report",
+    "render_layout",
     "status",
     "explain",
 )

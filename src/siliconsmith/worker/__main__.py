@@ -71,11 +71,18 @@ def _verb_mutate(request: dict[str, Any]) -> dict[str, Any]:
     return mutate.run(request)
 
 
+def _verb_render(request: dict[str, Any]) -> dict[str, Any]:
+    from siliconsmith.worker import render
+
+    return render.run(request)
+
+
 VERBS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "emit": _verb_emit,
     "equiv": _verb_equiv,
     "info": _verb_info,
     "mutate": _verb_mutate,
+    "render": _verb_render,
     "selftest": _verb_selftest,
     "synth": _verb_synth,
     "test": _verb_test,
