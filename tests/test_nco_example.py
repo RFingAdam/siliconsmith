@@ -83,6 +83,9 @@ def test_cocotb_checks_period_spectrum_and_pwm() -> None:
     waits = check_waits(text, "test/test.py")
     assert waits.timer_tests == []
     assert not waits.warnings
+    reset_body = text.split("async def reset_with")[1].split("dut.ui_in.value")[0]
+    assert "await FallingEdge(dut.clk)" in reset_body
+    assert "matching_phase" in text
     mag_text = text.split("MAG = (")[1].split(")")[0]
     got_mag = tuple(int(x) for x in re.findall(r"\b(\d+)", mag_text))
     assert got_mag == MAG

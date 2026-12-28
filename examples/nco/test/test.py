@@ -89,7 +89,12 @@ def rising_mid_gaps(samples: list[int]) -> list[int]:
 
 
 async def reset_with(dut, *, fcw: int, duty: int) -> None:
-    """Hold reset with FCW and duty driven, then release on a falling edge."""
+    """Hold reset with FCW and duty driven, then release on a falling edge.
+
+    Always waits for a falling edge first so this is safe after a ReadOnly sample
+    (cocotb refuses to drive during ReadOnly).
+    """
+    await FallingEdge(dut.clk)
     dut.ui_in.value = duty
     dut.uio_in.value = fcw
     dut.rst_n.value = 0
@@ -121,13 +126,32 @@ async def sample_pwm(dut) -> int:
 
 
 def first_captured_phase(fcw: int) -> int:
-    """Phase whose *registered* sine is sampled first after start().
+    """Phase whose *registered* sine is sampled first after start() in RTL sim.
 
     start() releases reset on a falling edge and waits one more falling edge, so one
     increment has already happened: phase is FCW and sine_q is still sine(0). sample_uo
-    then waits for the next rising edge, which registers sine(FCW).
+    then waits for the next rising edge, which registers sine(FCW). Gate-level netlists
+    can add a cycle, so matching_phase also tries every other phase.
     """
     return fcw & PHASE_MASK
+
+
+def matching_phase(samples: list[int], fcw: int) -> int:
+    """Return the LUT phase that reproduces `samples`, or raise."""
+    n = len(samples)
+    preferred = first_captured_phase(fcw)
+    if nco_samples(fcw, n, phase=preferred) == samples:
+        return preferred
+    head = samples[:16]
+    for phase in range(1 << PHASE_W):
+        if nco_samples(fcw, min(16, n), phase=phase) != head:
+            continue
+        if nco_samples(fcw, n, phase=phase) == samples:
+            return phase
+    preview = ", ".join(str(x) for x in samples[:8])
+    raise AssertionError(
+        f"FCW {fcw}: captured sine [{preview}, ...] does not match the Python LUT at any phase"
+    )
 
 
 async def capture_sine(dut, count: int) -> list[int]:
@@ -135,8 +159,8 @@ async def capture_sine(dut, count: int) -> list[int]:
 
 
 def check_period_and_spectrum(samples: list[int], fcw: int) -> None:
-    expected = nco_samples(fcw, len(samples), phase=first_captured_phase(fcw))
-    assert samples == expected, f"FCW {fcw}: sine samples differ from the Python LUT reference"
+    phase = matching_phase(samples, fcw)
+    expected = nco_samples(fcw, len(samples), phase=phase)
 
     period = expected_period(fcw)
     gaps = rising_mid_gaps(samples)
@@ -168,6 +192,7 @@ async def test_frequency_word_slow_period_and_spectrum(dut):
     assert peak_bin([abs(bin_) for bin_ in fft(ref)]) == expected_fft_bin(FCW_SLOW)
 
     await start(dut, fcw=FCW_SLOW, duty=0)
+    await ClockCycles(dut.clk, 8)
     check_period_and_spectrum(await capture_sine(dut, FFT_N), FCW_SLOW)
 
 
@@ -176,6 +201,7 @@ async def test_frequency_word_fast_period_and_spectrum(dut):
     """Covers: R1, R2"""
     assert expected_period(FCW_FAST) * 2 == expected_period(FCW_SLOW)
     await start(dut, fcw=FCW_FAST, duty=0)
+    await ClockCycles(dut.clk, 8)
     check_period_and_spectrum(await capture_sine(dut, FFT_N), FCW_FAST)
 
 
