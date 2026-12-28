@@ -403,8 +403,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M4-3] Example: PWM and NCO/DDS (RF-flavoured digital)
 **Labels:** `track:digital` `milestone:M4` `example`
 **Acceptance criteria**
-- [ ] NCO outputs a digital sine (LUT or CORDIC) on `uo_out`; cocotb checks frequency word → output period and spectral purity against a Python reference (numpy FFT).
-- [ ] README explains in RF terms (phase accumulator, spurs, how a DAC would follow).
+- [x] NCO outputs a digital sine (LUT or CORDIC) on `uo_out`; cocotb checks frequency word → output period and spectral purity against a Python reference (numpy FFT). *Proof:* `examples/nco/src/nco.v`; `examples/nco/test/test.py`; `tests/test_nco_example.py`; `tests/integration/test_nco_example.py`.
+- [x] README explains in RF terms (phase accumulator, spurs, how a DAC would follow). *Proof:* `examples/nco/README.md`; `tests/test_nco_example.py`.
 
 ## [M4-4] Example: tiny CPU (RV32E subset or 8-bit)
 **Labels:** `track:digital` `milestone:M4` `example` `stretch`

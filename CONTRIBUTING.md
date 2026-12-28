@@ -69,6 +69,8 @@ Set `SILICONSMITH_IMAGE` to test against an image with another name.
 - **example-uart** (nightly, and when the UART example or its export path changes): exports
   `examples/uart` with `export_tt`, then hardens it at Tiny Tapeout 1x1 size and runs Tiny
   Tapeout's `precheck` and `gl_test`. It never orders or submits a shuttle.
+- **example-spi** and **example-nco**: the same nightly harden/precheck/gl_test gate for
+  `examples/spi` and `examples/nco`. Each never orders or submits a shuttle.
 
 ### Files that must stay in sync
 
