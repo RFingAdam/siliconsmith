@@ -49,8 +49,14 @@ async def tx_line(dut) -> int:
     return ((await sample_uo(dut)) >> 4) & 1
 
 
-async def wait_tx_busy(dut, *, busy: int) -> None:
-    for _ in range(32):
+async def wait_tx_busy(dut, *, busy: int, timeout: int) -> None:
+    """Poll uo_out[6] until it matches `busy`.
+
+    TX stays busy until the *end* of the stop bit. receive_from_tx samples mid-bit,
+    so the remaining half bit is 43 clocks at 10 MHz and 217 at 50 MHz. A 32-cycle
+    poll is too short; gate-level CI failed both clocks that way.
+    """
+    for _ in range(timeout):
         if ((await sample_uo(dut)) >> 6) & 1 == busy:
             return
     raise AssertionError(f"tx_busy did not become {busy}")
@@ -123,10 +129,10 @@ async def check_tx_rx(dut, clock_hz: int) -> None:
     assert BAUD == 115200
     for value in BYTES:
         await pulse_tx_write(dut, value, clock_sel)
-        await wait_tx_busy(dut, busy=1)
+        await wait_tx_busy(dut, busy=1, timeout=32)
         got = await receive_from_tx(dut, clks)
         assert got == value, f"TX {clock_hz} Hz sent {value:#04x}, line had {got:#04x}"
-        await wait_tx_busy(dut, busy=0)
+        await wait_tx_busy(dut, busy=0, timeout=clks * 2)
 
         await send_to_rx(dut, value, clks, clock_sel)
         await wait_rx_valid(dut, clks)

@@ -70,6 +70,10 @@ def test_cocotb_sends_and_receives_at_both_clocks() -> None:
     waits = check_waits(text, "test/test.py")
     assert waits.timer_tests == []
     assert not waits.warnings
+    # receive_from_tx samples the stop bit mid-bit; tx_busy clears at the end of
+    # that bit, so the idle wait must cover a full 10/50 MHz bit period (87/434).
+    assert "timeout=clks * 2" in text
+    assert "wait_tx_busy(dut, busy=0, timeout=32)" not in text
 
 
 def test_example_readme_is_beginner_english() -> None:
