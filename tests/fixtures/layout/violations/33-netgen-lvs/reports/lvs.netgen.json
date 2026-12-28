@@ -1,0 +1,11 @@
+[
+  {
+    "name": "tt_um_chip",
+    "pins": [["clk", "rst_n"], ["clk", "uo_out[0]"]],
+    "nets": [41, 40],
+    "devices": [[["sky130_fd_sc_hd__dfxtp_2", 8]], [["sky130_fd_sc_hd__dfxtp_2", 8]]],
+    "badnets": [["clk"]],
+    "badelements": [],
+    "properties": [["width"]]
+  }
+]

@@ -1,0 +1,6 @@
+violation type: Short
+srcs: netA netB
+bbox = (10.000, 20.000) - (10.140, 20.140) on Layer met1
+violation type: Metal spacing
+srcs: netC
+bbox = (30.000, 40.000) - (30.200, 40.200) on Layer met2

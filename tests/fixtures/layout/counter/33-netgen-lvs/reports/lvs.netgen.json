@@ -1,0 +1,11 @@
+[
+  {
+    "name": "tt_um_counter",
+    "pins": [["clk", "rst_n", "ena", "ui_in[0]"], ["clk", "rst_n", "ena", "ui_in[0]"]],
+    "nets": [40, 40],
+    "devices": [[["sky130_fd_sc_hd__dfxtp_2", 8], ["sky130_fd_sc_hd__nand2_1", 12]], [["sky130_fd_sc_hd__dfxtp_2", 8], ["sky130_fd_sc_hd__nand2_1", 12]]],
+    "badnets": [],
+    "badelements": [],
+    "properties": []
+  }
+]

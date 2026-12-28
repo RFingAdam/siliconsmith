@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<report-database>
+  <cells>
+    <cell>
+      <name>tt_um_chip</name>
+    </cell>
+  </cells>
+  <categories>
+    <category>
+      <name>met1.short</name>
+      <description>Metal1 short</description>
+    </category>
+  </categories>
+  <items>
+    <item>
+      <cell>tt_um_chip</cell>
+      <category>'met1.short'</category>
+      <visited>false</visited>
+      <multiplicity>2</multiplicity>
+      <values>
+        <value>polygon: (1.0,2.0;1.14,2.0;1.14,2.14;1.0,2.14)</value>
+      </values>
+    </item>
+    <item>
+      <cell>tt_um_chip</cell>
+      <category>'met1.short'</category>
+      <visited>false</visited>
+      <multiplicity>2</multiplicity>
+      <values>
+        <value>polygon: (3.0,4.0;3.14,4.0;3.14,4.14;3.0,4.14)</value>
+      </values>
+    </item>
+  </items>
+</report-database>
