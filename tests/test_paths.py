@@ -19,6 +19,7 @@ from siliconsmith.paths import (
     validate_project_name,
     validate_relpath,
     walk_files,
+    walk_under,
 )
 
 
@@ -233,6 +234,20 @@ def test_paths_walk_deep_tree_is_an_error_not_a_crash(proj: Path) -> None:
     deep.mkdir(parents=True)
     with pytest.raises(ToolError, match="deep"):
         walk_files(proj)
+
+
+def test_paths_walk_under_hidden_run_dir(proj: Path, tmp_path: Path) -> None:
+    run = "a" * 32
+    out = proj / "build" / ".ss" / run / "out" / "29-openroad-stapostpnr"
+    out.mkdir(parents=True)
+    (out / "max.rpt").write_text("ok")
+    (out / ".skipme").write_text("no")
+    (proj / "build" / ".ss" / run / "out" / "link.rpt").symlink_to(tmp_path / "elsewhere")
+    found = walk_under(proj, f"build/.ss/{run}/out", allow_hidden=True)
+    names = [n for n, _ in found]
+    assert names == [f"build/.ss/{run}/out/29-openroad-stapostpnr/max.rpt"]
+    with pytest.raises(ToolError, match="does not exist"):
+        walk_under(proj, "build/.ss/missing/out", allow_hidden=True)
 
 
 def test_paths_walk_limit_and_unprintable_names(proj: Path) -> None:

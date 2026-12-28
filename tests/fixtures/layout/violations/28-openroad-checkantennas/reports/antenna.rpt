@@ -1,0 +1,17 @@
+#################################################################
+#  OpenROAD Antenna Checker
+#################################################################
+
+Net: net162
+Pin: output162/A
+Layer: met3
+Required ratio: 400.00
+Partial area ratio: 573.48
+VIOLATED
+
+Net: net56
+Pin: _1758_/A1
+Layer: met3
+Required ratio: 400.00
+Partial area ratio: 513.90
+VIOLATED
