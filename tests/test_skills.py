@@ -22,6 +22,7 @@ from siliconsmith.tools.explain import explain_topic
 SKILL_NAMES = (
     "acoustic-reality",
     "amaranth-style",
+    "analog-reality",
     "chip-design-loop",
     "cocotb2-tests",
     "debug-drc",
@@ -266,7 +267,6 @@ async def test_skills_only_name_tools_that_exist(tmp_path: Path, kb: Knowledge) 
         tools = {t.name for t in (await client.list_tools()).tools}
     loop = next(d for d in kb.skills if d.name == "chip-design-loop")
     steps = next(s for s in loop.sections if s.heading == "The steps")
-    assert loop.name == "chip-design-loop"
     step_tools = re.findall(r"^\d+\. `([a-z_]+)`", steps.text, re.M)
     assert len(step_tools) >= 6
     assert set(step_tools) <= tools, set(step_tools) - tools
@@ -392,3 +392,78 @@ def test_debug_skill_keywords_find_the_playbooks(kb: Knowledge) -> None:
     drc = explain_topic(kb, "how do I fix drc errors after place and route")
     assert drc.ok and drc.details["matched"] is True
     assert drc.details["source"] == "skills/debug-drc/SKILL.md"
+
+
+# -- M5-2 analog-reality --------------------------------------------------------------------------
+
+ANALOG_RF_ISSUES = (
+    "https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf"
+)
+
+
+def test_explain_serves_analog_reality(kb: Knowledge) -> None:
+    result = explain_topic(kb, "analog-reality")
+    assert result.ok
+    assert result.details["matched"] is True
+    assert result.details["source"] == "skills/analog-reality/SKILL.md"
+    assert result.details["title"] == "analog-reality"
+
+
+def test_analog_reality_states_the_split_and_points_at_issues(kb: Knowledge) -> None:
+    """Analog is a real track with GitHub issues, not a docs-only footnote."""
+    doc = next(d for d in kb.skills if d.name == "analog-reality")
+    text = full_text(doc)
+    for needle in (
+        "Digital half",
+        "RF/analog half",
+        "track:analog-rf",
+        ANALOG_RF_ISSUES,
+        "create_analog_project",
+        "export_tt_analog",
+        "#22",
+        "#31",
+        "ISSUES.md",
+        'not "docs only"',
+    ):
+        assert needle in text, needle
+    headings = {s.heading for s in doc.sections}
+    assert "Digital and analog are different halves" in headings
+    assert "What is realistic on Tiny Tapeout" in headings
+    assert "Honest non-goals" in headings
+    assert "Analog/RF issues, not docs only" in headings
+
+
+def test_analog_reality_stays_honest(kb: Knowledge) -> None:
+    doc = next(d for d in kb.skills if d.name == "analog-reality")
+    text = full_text(doc)
+    assert "2.4 GHz Bluetooth radio is **not realistic**" in text
+    assert "no open fabrication path" in text
+    assert "SAW" in text and "BAW" in text
+    assert "openEMS is an electromagnetic FDTD solver" in text
+    assert "piezoelectric" in text
+    assert "Never order or pay" in text
+    # Must not treat analog as a finished radio, or SAW/BAW as a fab path.
+    assert "working 2.4 GHz Bluetooth radio" in text
+    assert "acoustic track" in text
+    assert "simulation only" in text
+
+
+def test_beginner_guide_points_at_the_analog_track() -> None:
+    text = (REPO_ROOT / "docs/beginner-guide.md").read_text(encoding="utf-8")
+    assert "analog-reality" in text
+    assert "track:analog-rf" in text
+    assert ANALOG_RF_ISSUES in text
+    assert 'not "docs only"' in text or "not docs only" in text
+    assert "2.4 GHz" in text
+    assert "SAW" in text and "BAW" in text
+    assert "Digital half" in text or "digital half" in text
+    assert "create_analog_project" in text
+
+
+def test_analog_reality_keywords_find_the_playbook(kb: Knowledge) -> None:
+    radio = explain_topic(kb, "is a 2.4 GHz Bluetooth radio realistic on analog")
+    assert radio.ok and radio.details["matched"] is True
+    assert radio.details["source"] == "skills/analog-reality/SKILL.md"
+    issues = explain_topic(kb, "analog RF track GitHub issues")
+    assert issues.ok and issues.details["matched"] is True
+    assert issues.details["source"] == "skills/analog-reality/SKILL.md"

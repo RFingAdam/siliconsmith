@@ -256,11 +256,17 @@ Skills in M2:
 
 - `debug-timing`, `debug-drc` (M2-4): how to read the parsed layout reports and the usual fixes (pipeline a stage, lower the clock, raise tiles, adjust `PL_TARGET_DENSITY_PCT`). LibreLane 3 names only (`PL_TARGET_DENSITY_PCT`, not the old `PL_TARGET_DENSITY` fraction). Tile sizes from Tiny Tapeout's `tile_sizes.yaml`. The agent never changes `tiles` itself.
 
+Skills in M5:
+
+- `analog-reality` (M5-2): section 8 of this plan, so agents give honest answers. Points at the analog/RF issues; analog is not "docs only."
+
+Skills in S0:
+
+- `acoustic-reality` (S0-1): section 9; sim only, no fab, and what each solver can and cannot do.
+
 Later skills:
 
-- `analog-reality`: section 8 of this plan, so agents give honest answers.
 - `analog-flow`: Xschem → ngspice → Magic/KLayout → netgen, TT analog pins and templates.
-- `acoustic-reality`: section 9; sim only, no fab, and what each solver can and cannot do.
 
 ### 5.7 Validation sequence
 
