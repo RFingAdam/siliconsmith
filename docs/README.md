@@ -35,7 +35,7 @@
 
 ## The skills the agent reads
 
-The agent gets its guidance from nine skills, served through the `explain` tool. You can read
+The agent gets its guidance from ten skills, served through the `explain` tool. You can read
 them here too:
 
 - [chip-design-loop](../src/siliconsmith/skills/chip-design-loop/SKILL.md): the whole loop. The
@@ -53,5 +53,7 @@ them here too:
   report (WNS, TNS, worst paths) and the usual fixes.
 - [debug-drc](../src/siliconsmith/skills/debug-drc/SKILL.md): how to read Magic and KLayout DRC
   counts, antenna and placement failures, and the usual size and density fixes.
+- [analog-reality](../src/siliconsmith/skills/analog-reality/SKILL.md): the digital/analog split,
+  what is realistic on Tiny Tapeout, and the analog/RF issues. Analog is not "docs only."
 - [acoustic-reality](../src/siliconsmith/skills/acoustic-reality/SKILL.md): SAW/BAW devices are
   not CMOS Tiny Tapeout parts; Mason/BVD, Elmer and openEMS, simulation only.

@@ -25,6 +25,7 @@ REQUIRED_SKILLS = (
     "tt-bringup",
     "debug-timing",
     "debug-drc",
+    "analog-reality",
     "acoustic-reality",
 )
 REQUIRED_FILES = (
