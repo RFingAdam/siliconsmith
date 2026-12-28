@@ -391,8 +391,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M4-1] Example: UART TX/RX
 **Labels:** `track:digital` `milestone:M4` `example`
 **Acceptance criteria**
-- [ ] cocotb test sends/receives bytes at 115200 baud from a 10–50 MHz clock.
-- [ ] Hardens at TT size in nightly CI; TT export passes precheck.
+- [x] cocotb test sends/receives bytes at 115200 baud from a 10–50 MHz clock. *Proof:* `examples/uart/test/test.py`; `tests/test_uart_example.py`; `tests/integration/test_uart_example.py`.
+- [x] Hardens at TT size in nightly CI; TT export passes precheck. *Proof:* `.github/workflows/example-uart.yml` (schedule + Tiny Tapeout `gds`/`precheck`); `tests/test_uart_example.py`.
 
 ## [M4-2] Example: SPI peripheral with register file
 **Labels:** `track:digital` `milestone:M4` `example`
