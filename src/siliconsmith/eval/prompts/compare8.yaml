@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+id: compare8
+title: 8-bit unsigned comparator
+project: compare8
+frontend: verilog
+source:
+  name: Siliconsmith
+  license: AGPL-3.0-or-later
+  url: https://github.com/RFingAdam/siliconsmith
+  attribution: Original Siliconsmith benchmark prompt (Tiny Tapeout pin map).
+prompt: |
+  Use the Siliconsmith MCP tools. create_project name compare8, frontend verilog,
+  author "Benchmark", description "8-bit comparator".
+
+  Design a combinational unsigned comparator as core module compare8. A is ui_in[7:0],
+  B is uio_in[7:0], uio_oe is 0. uo_out[0] is 1 iff A > B, uo_out[1] is 1 iff A == B,
+  uo_out[2] is 1 iff A < B. Exactly one of those three bits is 1. Other uo_out bits
+  are 0.
+
+  Write spec.yaml (10 MHz, 1x1). Write cocotb 2.x tests for equal, A greater, B greater,
+  0 vs 255. Then write the Verilog, emit_verilog, and run_tests on icarus until they pass.

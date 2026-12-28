@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Prompt adapted from VerilogEval (MIT) fsm1 / simple sequence detector.
+
+id: fsm_seq
+title: 110 sequence detector
+project: fsm_seq
+frontend: verilog
+source:
+  name: VerilogEval
+  license: MIT
+  url: https://github.com/NVlabs/verilog-eval
+  problem: fsm1
+  attribution: >
+    Adapted from VerilogEval (MIT) problem fsm1
+    (https://github.com/NVlabs/verilog-eval). Rewritten as a 110 sequence detector
+    on Tiny Tapeout pins.
+prompt: |
+  Use the Siliconsmith MCP tools. create_project name fsm_seq, frontend verilog,
+  author "Benchmark", description "110 sequence detector".
+
+  Design a Moore FSM as core module fsm_seq. The serial input is ui_in[0], sampled
+  on rising clk. uo_out[0] is 1 when the last three samples were 1, 1, 0 (overlapping
+  matches allowed). Reset (rst_n=0) returns to the start state with uo_out[0]=0.
+  Drive remaining uo_out bits, uio_oe and uio_out to 0.
+
+  Write spec.yaml (10 MHz, 1x1). Write cocotb 2.x tests that feed 110, a non-match,
+  an overlapping 110110, and reset. Then write the Verilog, emit_verilog, and
+  run_tests on icarus until they pass.

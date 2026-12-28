@@ -23,6 +23,7 @@
 | [Glossary](glossary.md) | Plain-English meanings of the chip-design and Tiny Tapeout terms Siliconsmith uses. |
 | [Acoustic reality](acoustic-reality.md) | What SAW/BAW devices are, why they are not Tiny Tapeout parts, and what each solver can do. Simulation only. |
 | [Recorded demos](demos/README.md) | Headless Claude Code sessions that design a counter with only Siliconsmith's tools. |
+| [Agent benchmark](agent-benchmark.md) | About ten prompts through the MCP loop for a chosen model. Manual trigger only. |
 | [PLAN.md](../PLAN.md) | The architecture, the [threat model and sandbox](../PLAN.md#51-threat-model-and-sandbox), the [validation sequence](../PLAN.md#57-validation-sequence), and every milestone with its acceptance criteria. |
 | [ISSUES.md](../ISSUES.md) | Every issue, with acceptance boxes that are ticked as they are met. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Dev setup, the checks CI runs, and the license and sign-off rules. |
