@@ -118,7 +118,7 @@ def build_files(
     files["src/config.json"] = patch_config_json(_tt_text("src/config.json"), spec.clock_hz)
     for rel in VERBATIM:
         files[rel] = _tt_text(rel)
-    files[INFO_MD_REL] = render_info_md(spec)
+    files[INFO_MD_REL] = render_info_md(spec, language=LANGUAGE[frontend])
     files["test/tb.v"] = _replace_once(
         _tt_text("test/tb.v"),
         "  tt_um_example user_project (",

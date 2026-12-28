@@ -131,6 +131,7 @@ def _export_tt(directory: str) -> int:
         print(f"siliconsmith: {exc}", file=sys.stderr)
         return 1
     print(f"exported {project.name} to {project.dir / EXPORT_REL} ({len(result.files)} files)")
+    print("A bringup/ folder of microcotb tests is included (unverified until run on hardware).")
     print("Siliconsmith never orders or submits a Tiny Tapeout shuttle.")
     return 0
 
