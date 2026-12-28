@@ -38,7 +38,7 @@ Every chip tool runs inside one pinned Docker image, so you install only Python 
 
 New to digital design? Start with the [beginner guide](docs/beginner-guide.md). It is written for
 engineers who know RF and analog hardware and are new to digital design. Unfamiliar word (RTL,
-lint, netlist, DRC, LVS)? The [glossary](docs/glossary.md) explains 50 terms in plain English.
+lint, netlist, DRC, LVS)? The [glossary](docs/glossary.md) explains 55 terms in plain English.
 
 ## See it work
 
@@ -119,8 +119,9 @@ for one) and goes back to step 1. The parts:
   nothing listens on the network. Every tool answers with a short plain-English summary,
   structured details (lint findings with file and line, expected and actual values) and hints
   for the next step. A bad argument comes back as a tool error that says what to do.
-- **Skills**: nine playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
-  `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc`, `analog-reality`) and a 50-term plain-English glossary. The agent
+- **Skills**: ten playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
+  `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc`, `analog-reality`,
+  `acoustic-reality`) and a 55-term plain-English glossary. The agent
   reads them through the `explain` tool, as MCP prompts and resources, or as files copied by
   `siliconsmith install-skills`. There is one copy of the text, in the package.
 - **A pinned toolchain image** with Icarus Verilog, Verilator, Yosys, cocotb, Amaranth, MyHDL and
@@ -162,7 +163,7 @@ Version `0.1.0.dev0`: early, with no releases yet.
 | Digital | [M4: examples](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM4) | UART, SPI, PWM and NCO/DDS, a tiny CPU, an agent benchmark, a weak-test (mutation) check | UART TX/RX in `examples/uart`; rest later |
 | Digital | [M5: optional](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM5) | GF180 and IHP processes, streamable HTTP transport, arm64 image | Later |
 | Analog/RF | [A0 to A4](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf) | Xschem and ngspice first, then layout and LVS, then an oscillator, a VCO and an LNA, openEMS for passives, Tiny Tapeout analog export | Later |
-| Acoustic | [S0 to S2](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aacoustic) | SAW/BAW resonator and filter models (BVD, Mason), FEM experiments. **Simulation only.** | Later, research |
+| Acoustic | [S0 to S2](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aacoustic) | SAW/BAW resonator and filter models (BVD, Mason), FEM experiments. **Simulation only.** | S0 models and [reality note](docs/acoustic-reality.md); S1+ later |
 
 None of the analog or acoustic tools are in the image yet. There are no dates. The milestone
 details and acceptance criteria are in [PLAN.md](PLAN.md) and [ISSUES.md](ISSUES.md), and the
@@ -453,7 +454,8 @@ extract it with `docker create` and `docker cp` (see `OFFER.txt`).
 | Document | What it is for |
 | --- | --- |
 | [docs/beginner-guide.md](docs/beginner-guide.md) | Start here if you are new to digital design: the loop, what each check proves, approving a spec. |
-| [docs/glossary.md](docs/glossary.md) | 50 terms (RTL, latch, netlist, utilization, DRC, demo board, ...) in plain English, with RF comparisons. |
+| [docs/glossary.md](docs/glossary.md) | 55 terms (RTL, latch, netlist, utilization, DRC, demo board, SAW, BAW, ...) in plain English, with RF comparisons. |
+| [docs/acoustic-reality.md](docs/acoustic-reality.md) | Why SAW/BAW devices are not CMOS Tiny Tapeout parts, and what each solver can and cannot do. Simulation only. |
 | [docs/shuttle-guide.md](docs/shuttle-guide.md) | How you pick a Tiny Tapeout shuttle, pay by hand, and run bring-up tests on the demo board. |
 | [docs/demos/README.md](docs/demos/README.md) | The recorded agent sessions, how they are isolated and verified, and every attempt. |
 | [docs/README.md](docs/README.md) | Index of all the documentation, with a suggested reading order. |

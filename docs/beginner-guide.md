@@ -130,7 +130,7 @@ The spec approval is yours. When you have read `spec.yaml` and agree, run `silic
 
 The bring-up tests are **unverified until you run them on the real chip**. Silicon bring-up stays your step; no Siliconsmith tool records a pass for it.
 
-Two honest limits: a working 2.4 GHz radio, such as a Bluetooth transceiver, is not realistic on any Tiny Tapeout tile, digital or analog (the sky130 RF models are limited, the pads and package are not made for GHz signals, and the area is tiny); small analog blocks such as an oscillator, VCO or LNA are the realistic targets of the analog/RF track. SAW and BAW filters have no open fabrication path in this project.
+Two honest limits: a working 2.4 GHz radio, such as a Bluetooth transceiver, is not realistic on any Tiny Tapeout tile, digital or analog (the sky130 RF models are limited, the pads and package are not made for GHz signals, and the area is tiny); small analog blocks such as an oscillator, VCO or LNA are the realistic targets of the analog/RF track. SAW and BAW filters have no open fabrication path in this project; see the [acoustic reality note](acoustic-reality.md).
 
 ## Analog/RF is a real track, not "docs only"
 
@@ -150,12 +150,13 @@ The analog/RF issues (label `track:analog-rf`) are the source of work, not this 
 - A3: openEMS on a small passive (#30), `export_tt_analog` (#31). The owner would submit by hand.
 - A4 stretch: mixed-signal architecture note (#32), optional digital+analog co-sim (#33). Still no radio claim.
 
-Ask the agent to `explain('analog-reality')` for the same split and the same honesty rules. A working 2.4 GHz Bluetooth radio is not realistic on a Tiny Tapeout analog tile. SAW and BAW filters have no open fab path; they belong to the acoustic track, which is simulation only.
+Ask the agent to `explain('analog-reality')` for the same split and the same honesty rules. A working 2.4 GHz Bluetooth radio is not realistic on a Tiny Tapeout analog tile. SAW and BAW filters have no open fab path; they belong to the acoustic track (`explain('acoustic-reality')`, and the [acoustic reality note](acoustic-reality.md)), which is simulation only.
 
 ## Where to look next
 
 - [Glossary](glossary.md): every term used here, with RF comparisons.
-- The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc` and `analog-reality`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist. `analog-reality` is the analog/RF split and honesty rules.
+- The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc`, `analog-reality` and `acoustic-reality`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist. `analog-reality` is the analog/RF split and honesty rules. The acoustic skill is simulation only: no SAW/BAW fab.
 - The analog/RF issues: https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf
+- [Acoustic reality](acoustic-reality.md): SAW/BAW devices, solvers, and why this track will not fabricate them.
 - [Shuttle guide](shuttle-guide.md): how you pick a Tiny Tapeout run and pay by hand.
 - [README](../README.md): install and agent setup.

@@ -20,6 +20,7 @@ from siliconsmith.tiles import allowed_tiles, tile_size
 from siliconsmith.tools.explain import explain_topic
 
 SKILL_NAMES = (
+    "acoustic-reality",
     "amaranth-style",
     "analog-reality",
     "chip-design-loop",
@@ -70,6 +71,11 @@ GLOSSARY_TERMS = (
     "Requirement coverage",
     "Mutation testing",
     "Kill rate",
+    "Piezoelectric",
+    "SAW",
+    "BAW",
+    "BVD",
+    "Mason",
     "Verilog",
     "Combinational logic",
     "Register",

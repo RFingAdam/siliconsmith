@@ -260,10 +260,13 @@ Skills in M5:
 
 - `analog-reality` (M5-2): section 8 of this plan, so agents give honest answers. Points at the analog/RF issues; analog is not "docs only."
 
+Skills in S0:
+
+- `acoustic-reality` (S0-1): section 9; sim only, no fab, and what each solver can and cannot do.
+
 Later skills:
 
 - `analog-flow`: Xschem → ngspice → Magic/KLayout → netgen, TT analog pins and templates.
-- `acoustic-reality`: section 9; sim only, no fab, and what each solver can and cannot do.
 
 ### 5.7 Validation sequence
 
@@ -415,7 +418,7 @@ Folders appear when the issue that needs them lands.
 
 ## 9. Acoustic track (SAW/BAW): simulation only
 
-SAW and BAW filters are piezoelectric devices: sound waves in special crystal or thin-film materials (lithium tantalate, aluminium nitride, and similar). They are built in dedicated MEMS/acoustic fabs, not on a normal CMOS Tiny Tapeout shuttle, and they are usually designed with acoustic and EM simulators (FEM, COM models, commercial tools such as COMSOL or vendor flows).
+SAW and BAW filters are piezoelectric devices: sound waves in special crystal or thin-film materials (lithium tantalate, aluminium nitride, and similar). They are built in dedicated MEMS/acoustic fabs, not on a normal CMOS Tiny Tapeout shuttle, and they are usually designed with acoustic and EM simulators (FEM, COM models, commercial tools such as COMSOL or vendor flows). The note lives in `docs/acoustic-reality.md` and `src/siliconsmith/skills/acoustic-reality/SKILL.md`.
 
 **This track does not fabricate anything.** There is no open SAW/BAW fab in the toolchain, and we will not pretend otherwise.
 
