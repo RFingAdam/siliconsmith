@@ -340,8 +340,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M3-3] Docs: "Your first chip" walkthrough + cost note
 **Labels:** `track:digital` `milestone:M3` `docs`
 **Acceptance criteria**
-- [ ] Step-by-step guide from idea to submission-ready repo.
-- [ ] Cost section links the official [TT calculator](https://app.tinytapeout.com/calculator) and says prices change. As of 2026-11-11 the calculator default view showed €70/tile, €300/devkit, €15 shipping (1 tile + devkit + shipping = €385). Re-check before any order.
+- [x] Step-by-step guide from idea to submission-ready repo. *Proof:* `docs/first-chip.md`; `tests/test_first_chip.py`.
+- [x] Cost section links the official [TT calculator](https://app.tinytapeout.com/calculator) and says prices change. As of 2026-11-11 the calculator default view showed €70/tile, €300/devkit, €15 shipping (1 tile + devkit + shipping = €385). Re-check before any order. *Proof:* `test_cost_section_links_calculator_and_says_prices_change`, `test_cost_section_records_the_2026_11_11_calculator_default_view`.
 
 ## [M3-4] Automated tt-compat gate + spec→info.yaml/docs generation
 **Labels:** `track:digital` `milestone:M3` `tinytapeout` `infra`

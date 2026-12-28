@@ -126,7 +126,7 @@ The spec approval is yours. When you have read `spec.yaml` and agree, run `silic
 
 ## How a Tiny Tapeout submission works
 
-`export_tt` (or `siliconsmith export-tt`) writes a Tiny Tapeout-shaped folder at `export/tt/` from `spec.yaml`, including a `bringup/` folder of microcotb tests for the **demo board**. Layout is not built yet, so this is not a finished chip. When you do submit, you push that folder, pick a **shuttle** and pay on the Tiny Tapeout website yourself. Siliconsmith never orders or pays for anything. Prices, closing dates and slots change, so check [tinytapeout.com](https://tinytapeout.com/) and the [calculator](https://app.tinytapeout.com/calculator) when you decide. The [shuttle guide](shuttle-guide.md) walks through picking a run. A digital **tile** is small (about a thousand gates), so start with something modest, such as a counter, a state machine or a shift register.
+`export_tt` (or `siliconsmith export-tt`) writes a Tiny Tapeout-shaped folder at `export/tt/` from `spec.yaml`, including a `bringup/` folder of microcotb tests for the **demo board**. Layout is not built yet, so this is not a finished chip. When you do submit, you push that folder, pick a **shuttle** and pay on the Tiny Tapeout website yourself. Siliconsmith never orders or pays for anything. Prices, closing dates and slots change, so check [tinytapeout.com](https://tinytapeout.com/) and the [calculator](https://app.tinytapeout.com/calculator) when you decide. The [Your first chip](first-chip.md) walkthrough is the step-by-step from idea to that export, with a dated cost snapshot. The [shuttle guide](shuttle-guide.md) walks through picking a run. A digital **tile** is small (about a thousand gates), so start with something modest, such as a counter, a state machine or a shift register.
 
 The bring-up tests are **unverified until you run them on the real chip**. Silicon bring-up stays your step; no Siliconsmith tool records a pass for it.
 
@@ -154,6 +154,7 @@ Ask the agent to `explain('analog-reality')` for the same split and the same hon
 
 ## Where to look next
 
+- [Your first chip](first-chip.md): idea to a submission-ready Tiny Tapeout repo, plus a dated cost snapshot. You submit and pay by hand.
 - [Glossary](glossary.md): every term used here, with RF comparisons.
 - The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc`, `analog-reality` and `acoustic-reality`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist. `analog-reality` is the analog/RF split and honesty rules. The acoustic skill is simulation only: no SAW/BAW fab.
 - The analog/RF issues: https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf
