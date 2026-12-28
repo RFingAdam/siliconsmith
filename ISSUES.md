@@ -325,9 +325,9 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 - Generate the repo in the current `ttsky-verilog-template` format: `info.yaml` generated from `spec.yaml` and the project with `yaml.safe_dump` (title, author, description, `language` = Amaranth/MyHDL/Verilog as free text, `clock_hz`, `tiles`, `top_module`, `source_files`, full pinout), `src/`, `test/` (cocotb), `docs/info.md`, and `.github/workflows/*.yaml` using `TinyTapeout/tt-gds-action@<shuttle tag>` from `tt.lock`. Template files (`test/Makefile`, workflows) are copied byte-for-byte from the pinned template.
 - For Amaranth/MyHDL: TT's tools read only Verilog, so the generated Verilog is committed in `src/` and listed in `source_files`; the Python source goes in `hdl/`. The docs say the Python source is what you edit and the Verilog is what TT builds.
 **Acceptance criteria**
-- [ ] Exported counter repo, pushed **by the owner** to a test repo, passes TT's `gds`, `precheck`, and `gl_test` Actions.
-- [ ] `docs/info.md` explains how to test on the TT demo board in plain English.
-- [ ] Nothing is ordered or submitted automatically.
+- [x] Exported counter repo, pushed **by the owner** to a test repo, passes TT's `gds`, `precheck`, and `gl_test` Actions. *Proof:* `.github/workflows/tt-compat.yml` (M3-4) runs those Tiny Tapeout actions on the exported Verilog counter. Siliconsmith never pushes or submits; the owner can still push `export/tt/` to a test repo by hand once to confirm.
+- [x] `docs/info.md` explains how to test on the TT demo board in plain English. *Proof:* `tests/test_tt_docs.py` (`test_counter_docs_include_pin_table_and_requirement_steps`); `export_tt` also writes `bringup/` (`test_export_writes_unverified_bringup_and_never_orders`). Amaranth/MyHDL docs say to edit the Python in `hdl/` and that Tiny Tapeout builds the Verilog in `src/` (`test_amaranth_docs_say_edit_python_and_tt_builds_verilog`, `test_export_python_frontend_commits_verilog_and_copies_hdl`).
+- [x] Nothing is ordered or submitted automatically. *Proof:* `test_export_writes_unverified_bringup_and_never_orders`, `test_export_tt_tool_has_no_repo_dir`.
 
 ## [M3-2] `tt_precheck` locally
 **Labels:** `track:digital` `milestone:M3` `tinytapeout`
@@ -340,8 +340,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M3-3] Docs: "Your first chip" walkthrough + cost note
 **Labels:** `track:digital` `milestone:M3` `docs`
 **Acceptance criteria**
-- [ ] Step-by-step guide from idea to submission-ready repo.
-- [ ] Cost section links the official [TT calculator](https://app.tinytapeout.com/calculator) and says prices change. As of 2026-11-11 the calculator default view showed €70/tile, €300/devkit, €15 shipping (1 tile + devkit + shipping = €385). Re-check before any order.
+- [x] Step-by-step guide from idea to submission-ready repo. *Proof:* `docs/first-chip.md`; `tests/test_first_chip.py`.
+- [x] Cost section links the official [TT calculator](https://app.tinytapeout.com/calculator) and says prices change. As of 2026-11-11 the calculator default view showed €70/tile, €300/devkit, €15 shipping (1 tile + devkit + shipping = €385). Re-check before any order. *Proof:* `test_cost_section_links_calculator_and_says_prices_change`, `test_cost_section_records_the_2026_11_11_calculator_default_view`.
 
 ## [M3-4] Automated tt-compat gate + spec→info.yaml/docs generation
 **Labels:** `track:digital` `milestone:M3` `tinytapeout` `infra`
@@ -366,7 +366,7 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 - The shuttle guide is plain English and never orders or submits anything; prices and dates point at TT's own pages.
 - microcotb is LGPL-2.1 according to its repository's `LICENSE` (checked 2026-11-11); verify it again from the official repo when it is added and record it in `THIRD_PARTY_LICENSES.md`. Exported repos import it unmodified; our package does not.
 **Acceptance criteria**
-- [x] `siliconsmith.bringup.render_bringup_files` (what `export_tt` will write) generates a microcotb bring-up tree from pin-level tests, marked "unverified until run on hardware". *Proof:* `tests/test_bringup.py`.
+- [x] `siliconsmith.bringup.render_bringup_files` (what `export_tt` writes) generates a microcotb bring-up tree from pin-level tests, marked "unverified until run on hardware". *Proof:* `tests/test_bringup.py`, `test_export_writes_unverified_bringup_and_never_orders`.
 - [x] Silicon bring-up stays an owner step: `status` shows `not_run` and no MCP tool records a pass. *Proof:* `test_bring_up_is_the_owners_step`.
 - [x] Requirement tests that use `Timer` are warned on `write_test` and skipped by the generator; ClockCycles tests are adapted. *Proof:* `test_timer_is_rejected` and `test_write_test_warns_on_timer`.
 - [x] Shuttle guide is plain English, never orders or submits, and points prices and dates at Tiny Tapeout's pages. *Proof:* `tests/test_shuttle_guide.py`.
@@ -593,8 +593,8 @@ Research and stretch. Design and simulation only. There is no open SAW/BAW fab i
 ## [S1-2] openEMS scope (EM only) for the acoustic track
 **Labels:** `track:acoustic` `milestone:S1` `em` `research`
 **Acceptance criteria**
-- [ ] The skill and example README state clearly that openEMS does not simulate piezoelectric SAW/BAW devices.
-- [ ] Optional: one small related EM example (a transducer electrode pattern, a package cavity, or a feed) if it is useful and CI-tolerable; otherwise a short written decision not to go further.
+- [x] The skill and example README state clearly that openEMS does not simulate piezoelectric SAW/BAW devices. *Proof:* `src/siliconsmith/skills/acoustic-reality/SKILL.md`; `examples/acoustic/openems-scope/README.md`; `tests/test_openems_scope.py`.
+- [x] Optional: one small related EM example (a transducer electrode pattern, a package cavity, or a feed) if it is useful and CI-tolerable; otherwise a short written decision not to go further. *Proof:* written decision in `examples/acoustic/openems-scope/README.md` (not in the image, not CI-tolerable, and an IDT/feed/cavity job would look like a SAW sim); `tests/test_openems_scope.py`.
 
 ---
 

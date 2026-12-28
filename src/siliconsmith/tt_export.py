@@ -5,7 +5,7 @@
 # permission in OUTPUT-EXCEPTION.md: files this module writes into a user's
 # project, and the text it copies into them, may be used under Apache-2.0.
 
-"""Write a Tiny Tapeout submission tree to `export/tt/` (PLAN.md section 5.3, M3-4).
+"""Write a Tiny Tapeout submission tree to `export/tt/` (PLAN.md section 5.3, M3-1).
 
 The destination is fixed inside the project. There is no `repo_dir` argument. Nothing here
 orders, submits or pays for a shuttle; the owner pushes the export by hand.
@@ -18,8 +18,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import yaml
 from mcp.server.mcpserver.exceptions import ToolError
 
+from siliconsmith.bringup import render_project_bringup
 from siliconsmith.paths import (
     FileTooLargeError,
     MissingFileError,
@@ -28,7 +30,7 @@ from siliconsmith.paths import (
     safe_read,
     walk_files,
 )
-from siliconsmith.project import Project
+from siliconsmith.project import Project, validate_text
 from siliconsmith.scaffold import TT_DIR, create_project
 from siliconsmith.spec import SPEC_NAME, read_spec
 from siliconsmith.tt_docs import INFO_MD_REL
@@ -111,6 +113,8 @@ class ExportResult:
     root: str = EXPORT_REL
     files: list[str] = field(default_factory=list)
     problem: str | None = None
+    bringup_warnings: tuple[str, ...] = ()
+    bringup_errors: tuple[str, ...] = ()
 
 
 def render_gds_workflow(lock: dict[str, Any] | None = None) -> str:
@@ -179,8 +183,33 @@ def export_project_locked(project: Project) -> ExportResult:
         allow_hidden=True,
     )
     written.append(WORKFLOW_REL)
+    author = _read_author(project)
+    bringup = render_project_bringup(project, author)
+    for rel, text in sorted(bringup.files.items()):
+        dest = f"{EXPORT_REL}/{rel}"
+        atomic_write(project.dir, dest, text.encode("utf-8"))
+        written.append(dest)
     written.sort()
-    return ExportResult(True, EXPORT_REL, written)
+    return ExportResult(
+        True,
+        EXPORT_REL,
+        written,
+        bringup_warnings=bringup.warnings,
+        bringup_errors=bringup.errors,
+    )
+
+
+def _read_author(project: Project) -> str:
+    raw = safe_read(project.dir, INFO_REL, MAX_COPY_BYTES)
+    try:
+        info = yaml.safe_load(raw)
+        author = info["project"]["author"]
+    except (yaml.YAMLError, KeyError, TypeError) as exc:
+        raise ToolError(
+            f"{project.name}/info.yaml has no project.author text ({type(exc).__name__}); "
+            "it is written by create_project and should not be edited"
+        ) from exc
+    return validate_text("author", str(author), 100)
 
 
 def _remove_export_tree(project_dir: Path) -> None:

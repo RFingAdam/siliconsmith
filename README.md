@@ -37,8 +37,10 @@ clock and a reset.
 Every chip tool runs inside one pinned Docker image, so you install only Python and Docker.
 
 New to digital design? Start with the [beginner guide](docs/beginner-guide.md). It is written for
-engineers who know RF and analog hardware and are new to digital design. Unfamiliar word (RTL,
-lint, netlist, DRC, LVS)? The [glossary](docs/glossary.md) explains 55 terms in plain English.
+engineers who know RF and analog hardware and are new to digital design. To take an idea all the
+way to a Tiny Tapeout repo you can push, follow [Your first chip](docs/first-chip.md). Unfamiliar
+word (RTL, lint, netlist, DRC, LVS)? The [glossary](docs/glossary.md) explains 55 terms in plain
+English.
 
 ## See it work
 
@@ -159,11 +161,11 @@ Version `0.1.0.dev0`: early, with no releases yet.
 | Digital | M1: synthesis (M1-0 to M1-2) | sky130 files in the image and `tt.lock` (M1-0), `synthesize` (M1-1), gate-level simulation (M1-2) | **Done** |
 | Digital | M1: equivalence (M1-3) | [`check_equivalence`](https://github.com/RFingAdam/siliconsmith/issues/44): prove the gate netlist matches the RTL as Yosys reads it | **Done** |
 | Digital | [M2: layout](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM2) | LibreLane layout on sky130 at Tiny Tapeout tile size: GDS, DRC, LVS, timing, reports, layout pictures | **Next** |
-| Digital | [M3: Tiny Tapeout ready](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM3) | Export a submission-ready repo, run Tiny Tapeout's checks, bring-up and shuttle guide, Claude Code plugin | Later |
+| Digital | [M3: Tiny Tapeout ready](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM3) | Export a submission-ready repo, [Your first chip](docs/first-chip.md) walkthrough, Tiny Tapeout's checks, bring-up and shuttle guide, Claude Code plugin | Later |
 | Digital | [M4: examples](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM4) | UART, SPI, PWM and NCO/DDS, a tiny CPU, an agent benchmark, a weak-test (mutation) check | UART in `examples/uart`, SPI in `examples/spi`, PWM and NCO/DDS in `examples/nco`, tiny RV32E CPU in `examples/cpu`, [agent benchmark](docs/agent-benchmark.md) (manual trigger), `check_mutation` |
 | Digital | [M5: optional](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM5) | GF180 and IHP processes, streamable HTTP transport, arm64 image | Later |
 | Analog/RF | [A0 to A4](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf) | Xschem and ngspice first, then layout and LVS, then an oscillator, a VCO and an LNA, openEMS for passives, Tiny Tapeout analog export | [Architecture note](docs/analog-reality.md); tools later |
-| Acoustic | [S0 to S2](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aacoustic) | SAW/BAW resonator and filter models (BVD, Mason), FEM experiments. **Simulation only.** | S0 models and [reality note](docs/acoustic-reality.md); S1+ later |
+| Acoustic | [S0 to S2](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aacoustic) | SAW/BAW resonator and filter models (BVD, Mason), FEM experiments. **Simulation only.** | S0 models and [reality note](docs/acoustic-reality.md); S1-2 openEMS is EM-only ([scope](examples/acoustic/openems-scope/README.md)); S1-1 Elmer later |
 
 None of the analog or acoustic tools are in the image yet. There are no dates. The milestone
 details and acceptance criteria are in [PLAN.md](PLAN.md) and [ISSUES.md](ISSUES.md), and the
@@ -351,7 +353,7 @@ The server offers 21 tools today.
 | `synthesize` | Builds the design from sky130 standard cells with Yosys, following the LibreLane 3.0.14 recipe that Tiny Tapeout uses. Reports cells (flip-flops vs logic), area, top cell types and an estimated tile utilization. Catches loops, double drivers, undriven outputs, cells Tiny Tapeout forbids, and designs far too big for the tile. |
 | `check_equivalence` | Proves that the sky130 gates do what the RTL does, as Yosys reads it. A difference names the output bit and clock cycle; "not proven" says why and is never a pass. It refuses, by name and line, the common constructs that a simulator and synthesis read differently, so run gate-level simulation as well. |
 | `check_mutation` | Injects faults (Yosys `mutate`) into the core and reruns the cocotb tests. `ok` is true only when the original tests pass and they catch at least 70% of the scored sample. Survivors are named so the tests can be strengthened. |
-| `export_tt` | Writes a Tiny Tapeout repo to `export/tt/` (fixed path, no `repo_dir`). `info.yaml` and `docs/info.md` come from `spec.yaml`. Never orders or submits a shuttle; you push by hand. |
+| `export_tt` | Writes a Tiny Tapeout repo to `export/tt/` (fixed path, no `repo_dir`). `info.yaml` and `docs/info.md` come from `spec.yaml`. For Amaranth/MyHDL, edit the Python in `hdl/`; Tiny Tapeout builds the Verilog in `src/`. Includes a `bringup/` folder for the demo board. Never orders or submits a shuttle; you push by hand. |
 | `job_status` | Polls a long-running detached job (layout, later) by `job_id`. The start call returns at once; this still works after the MCP server restarts. |
 | `job_wait` | Waits on a job and sends progress notifications so the client does not time out. Returns after 60 s by default if the job is still running; call it again. |
 | `job_cancel` | Stops a detached job (`docker kill`) and records cancelled. |
@@ -367,7 +369,7 @@ The server offers 21 tools today.
 | `siliconsmith-mcp [--root DIR] [--default-frontend FE]` | Runs the MCP server over stdio. `siliconsmith server` is the same thing. Add `--transport http` for Streamable HTTP on `http://127.0.0.1:8000/mcp` (loopback unless a bearer token is set with `--token`, `--token-file`, or `SILICONSMITH_HTTP_TOKEN`; a non-loopback bind also needs `--allowed-host`). |
 | `siliconsmith status <project folder>` | Prints the validation table and writes `docs/verification.md`. |
 | `siliconsmith approve <project folder>` | You approve `spec.yaml`. It shows the requirements, asks you to type `approve`, and records your git `user.name` and the spec's hash in the ledger. It needs a terminal. |
-| `siliconsmith export-tt <project folder>` | Writes a Tiny Tapeout repo to `export/tt/`. Same as the `export_tt` tool. Never orders or submits. |
+| `siliconsmith export-tt <project folder>` | Writes a Tiny Tapeout repo to `export/tt/`, including `bringup/` for the demo board. Same as the `export_tt` tool. Never orders or submits. |
 | `siliconsmith install-skills --client claude\|codex\|cursor [--user]` | Copies the packaged `SKILL.md` playbooks into that agent's skills folder. |
 | `siliconsmith --version` | Prints the version. |
 
@@ -397,9 +399,11 @@ Siliconsmith is built to tell you what has been checked and what has not.
 - **The checks catch honest mistakes, not a hostile design.** The container protects your machine
   from the code it runs. It does not stop a design written to cheat from faking its own test
   result. See [SECURITY.md](SECURITY.md).
-- **Nothing is ever ordered, submitted or paid for automatically.** When M3 lands, Siliconsmith
-  will export a submission-ready repository. You submit it and pay for it on the Tiny Tapeout
-  website yourself.
+- **Nothing is ever ordered, submitted or paid for automatically.** `export_tt` writes a
+  submission-ready repository at `export/tt/`. You push it, submit it and pay for it on the Tiny
+  Tapeout website yourself. [Your first chip](docs/first-chip.md) walks through those steps and
+  has a dated cost snapshot; re-check the [calculator](https://app.tinytapeout.com/calculator)
+  before any order.
 - **No 2.4 GHz radio.** A working 2.4 GHz Bluetooth radio is not realistic on a Tiny Tapeout
   analog tile (a judgement from the specs, not a measurement). The analog track aims at small
   blocks: an oscillator through layout, and a VCO and an LNA at least in simulation.
@@ -455,6 +459,7 @@ extract it with `docker create` and `docker cp` (see `OFFER.txt`).
 | Document | What it is for |
 | --- | --- |
 | [docs/beginner-guide.md](docs/beginner-guide.md) | Start here if you are new to digital design: the loop, what each check proves, approving a spec. |
+| [docs/first-chip.md](docs/first-chip.md) | Idea to a submission-ready Tiny Tapeout repo, plus a dated cost snapshot. You submit and pay by hand. |
 | [docs/glossary.md](docs/glossary.md) | 55 terms (RTL, latch, netlist, utilization, DRC, demo board, SAW, BAW, ...) in plain English, with RF comparisons. |
 | [docs/analog-reality.md](docs/analog-reality.md) | Bluetooth-style mixed-signal map: what this repo can actually build on open PDKs and Tiny Tapeout. A 2.4 GHz radio is a non-goal. |
 | [docs/acoustic-reality.md](docs/acoustic-reality.md) | Why SAW/BAW devices are not CMOS Tiny Tapeout parts, and what each solver can and cannot do. Simulation only. |

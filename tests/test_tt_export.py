@@ -31,7 +31,15 @@ def spec_text() -> str:
 
 
 def make_verilog_counter(tmp_path: Path) -> Project:
-    project, _ = create_project(tmp_path, "counter", "verilog", "Ada Lovelace", "An 8-bit counter.")
+    return _fill_counter(tmp_path, "verilog")
+
+
+def make_python_frontend_counter(tmp_path: Path, frontend: str) -> Project:
+    return _fill_counter(tmp_path, frontend)
+
+
+def _fill_counter(tmp_path: Path, frontend: str) -> Project:
+    project, _ = create_project(tmp_path, "counter", frontend, "Ada Lovelace", "An 8-bit counter.")
     (project.dir / "spec.yaml").write_text(spec_text())
     verilog = FIXTURES.joinpath("verilog.v").read_text().replace("AGPL-3.0-or-later", "Apache-2.0")
     (project.dir / "src" / "counter.v").write_text(verilog)
@@ -72,9 +80,12 @@ def test_exported_docs_match_the_spec_generator(tmp_path: Path) -> None:
     spec = parse_spec(spec_text())
     assert not isinstance(spec, list)
     docs = (project.dir / EXPORT_REL / "docs" / "info.md").read_text()
-    assert docs == render_info_md(spec)
+    assert docs == render_info_md(spec, language="Verilog")
     assert "| ui_in[0] | input | count enable |" in docs
     assert "**R1.**" in docs
+    assert "demo board" in docs.lower()
+    assert "bringup/" in docs
+    assert "hdl/" not in docs
 
 
 def test_export_writes_only_to_export_tt(tmp_path: Path) -> None:
@@ -88,6 +99,9 @@ def test_export_writes_only_to_export_tt(tmp_path: Path) -> None:
     assert (project.dir / EXPORT_REL / "test" / "test.py").is_file()
     assert (project.dir / EXPORT_REL / "LICENSE").is_file()
     assert (project.dir / EXPORT_REL / ".github" / "workflows" / "gds.yaml").is_file()
+    assert (project.dir / EXPORT_REL / "bringup" / "README.md").is_file()
+    assert (project.dir / EXPORT_REL / "bringup" / "run.py").is_file()
+    assert (project.dir / EXPORT_REL / "bringup" / "test_counter.py").is_file()
     assert not (project.dir / EXPORT_REL / "siliconsmith.toml").exists()
     assert not (project.dir / EXPORT_REL / "spec.yaml").exists()
     # The live project is not the export: export lives only under export/tt/.
@@ -107,6 +121,54 @@ def test_export_workflow_is_pinned_to_tt_lock(tmp_path: Path) -> None:
     assert f"tools-ref: {tools}" in text
     assert "tools-ref: main" not in text
     assert "does not order" in text.lower() or "never orders" in text.lower()
+
+
+def test_export_copies_makefile_byte_for_byte(tmp_path: Path) -> None:
+    project = make_verilog_counter(tmp_path)
+    export_project(project)
+    assert (project.dir / EXPORT_REL / "test" / "Makefile").read_bytes() == (
+        project.dir / "test" / "Makefile"
+    ).read_bytes()
+
+
+def test_export_writes_unverified_bringup_and_never_orders(tmp_path: Path) -> None:
+    project = make_verilog_counter(tmp_path)
+    result = export_project(project)
+    assert result.ok
+    readme = (project.dir / EXPORT_REL / "bringup" / "README.md").read_text()
+    assert "unverified until run on hardware" in readme.lower()
+    assert "never orders" in readme.lower() or "never pays" in readme.lower()
+    body = (project.dir / EXPORT_REL / "bringup" / "test_counter.py").read_text()
+    assert "import microcotb as cocotb" in body
+    workflow = (project.dir / EXPORT_REL / ".github" / "workflows" / "gds.yaml").read_text()
+    assert "never orders" in workflow.lower() or "does not order" in workflow.lower()
+    assert "submit" in workflow.lower() or "pays" in workflow.lower()
+
+
+@pytest.mark.parametrize("frontend", ["amaranth", "myhdl"])
+def test_export_python_frontend_commits_verilog_and_copies_hdl(
+    tmp_path: Path, frontend: str
+) -> None:
+    project = make_python_frontend_counter(tmp_path, frontend)
+    result = export_project(project)
+    assert result.ok
+    info = yaml.safe_load((project.dir / EXPORT_REL / "info.yaml").read_text())
+    language = {"amaranth": "Amaranth", "myhdl": "MyHDL"}[frontend]
+    assert info["project"]["language"] == language
+    assert info["project"]["source_files"] == ["project.v", "counter.v"]
+    assert (project.dir / EXPORT_REL / "src" / "counter.v").is_file()
+    assert (project.dir / EXPORT_REL / "src" / "project.v").is_file()
+    assert (project.dir / EXPORT_REL / "hdl" / "counter.py").is_file()
+    spec = parse_spec(spec_text())
+    assert not isinstance(spec, list)
+    docs = (project.dir / EXPORT_REL / "docs" / "info.md").read_text()
+    assert docs == render_info_md(spec, language=language)
+    assert "hdl/" in docs
+    assert "Python" in docs
+    assert "Verilog" in docs
+    lower = docs.lower()
+    assert "edit" in lower
+    assert "build" in lower
 
 
 def test_export_replaces_stale_files(tmp_path: Path) -> None:

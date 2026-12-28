@@ -22,11 +22,13 @@ Write a Tiny Tapeout submission folder at export/tt/ inside the project. There i
 argument: the path is fixed so an agent cannot write it somewhere else. info.yaml (pinout, \
 clock_hz, tiles, title, description, language, top_module, source_files) and the pin table and \
 test steps in docs/info.md are generated from spec.yaml. src/, test/ and hdl/ (if present) are \
-copied. .github/workflows/gds.yaml uses TinyTapeout/tt-gds-action and tt-support-tools at the \
-commits pinned in tt.lock.
+copied. A bringup/ folder of microcotb tests is written for the Tiny Tapeout demo board \
+(unverified until run on hardware). .github/workflows/gds.yaml uses TinyTapeout/tt-gds-action \
+and tt-support-tools at the commits pinned in tt.lock.
 
 For Amaranth and MyHDL, Tiny Tapeout builds only Verilog: call emit_verilog first so src/<name>.v \
-exists, then export. The Python source is copied under hdl/ for humans to read.
+exists, then export. The Python source is copied under hdl/ (that is what you edit); the Verilog \
+in src/ is what Tiny Tapeout builds.
 
 This tool never orders, submits or pays for a shuttle. The owner pushes export/tt/ to GitHub \
 and submits on the Tiny Tapeout site by hand.
@@ -46,17 +48,28 @@ def register(server: MCPServer, ctx: ServerContext) -> None:
         lines = [
             f"Exported '{project}' to {EXPORT_REL}/ ({n} files).",
             "info.yaml and docs/info.md were generated from spec.yaml.",
+            "A bringup/ folder of microcotb tests is included (unverified until run on hardware).",
             "Siliconsmith never orders or submits a Tiny Tapeout shuttle; push this folder "
             "yourself if you want to.",
         ]
+        if result.bringup_errors:
+            lines.append("Bring-up skipped some tests: " + "; ".join(result.bringup_errors[:3]))
         return ToolResult.from_lines(
             True,
             lines,
-            details={"project": project, "root": result.root, "files": result.files},
+            details={
+                "project": project,
+                "root": result.root,
+                "files": result.files,
+                "bringup_warnings": list(result.bringup_warnings),
+                "bringup_errors": list(result.bringup_errors),
+            },
             artifacts=[Artifact(path=rel, kind="export") for rel in result.files[:50]],
             next_hints=[
                 f"The Tiny Tapeout repo is {EXPORT_REL}/. Push it to GitHub by hand; do not "
                 "order or submit from here.",
+                "Copy bringup/ onto the Tiny Tapeout demo board when the chip comes back; "
+                "those tests are unverified until run on hardware.",
                 "Our CI gate (tt-compat.yml) runs Tiny Tapeout's gds, precheck and gl_test "
                 "actions on the exported counter.",
             ],

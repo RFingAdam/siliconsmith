@@ -178,7 +178,7 @@ def sync_spec_files(project: Project) -> SyncResult:
             if "missing" not in str(exc):
                 raise
             old_docs = ""
-        new_docs = render_info_md(spec)
+        new_docs = render_info_md(spec, language=LANGUAGE[project.frontend])
         if new_docs != old_docs:
             atomic_write(project.dir, INFO_MD_REL, new_docs.encode("utf-8"))
             result.changed.append(INFO_MD_REL)
