@@ -33,7 +33,7 @@ from siliconsmith.paths import FileTooLargeError, MissingFileError, atomic_write
 from siliconsmith.runners.base import ContainerState, WorkerOutcome
 from siliconsmith.runners.worker_cache import ensure_worker_cache
 
-DEFAULT_IMAGE = "ghcr.io/rfingadam/siliconsmith-toolchain:ctx-c0a821dc5d95"
+DEFAULT_IMAGE = "ghcr.io/rfingadam/siliconsmith-toolchain:ctx-9721ba2c22e8"
 IMAGE_ENV = "SILICONSMITH_IMAGE"
 
 MAX_RESULT_BYTES = 1024 * 1024
