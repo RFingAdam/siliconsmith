@@ -201,3 +201,23 @@ A check that asks whether the tests would notice a bug. The tool injects small f
 ## Kill rate
 
 The share of scored faults whose tests failed (the tests "killed" the mutant). Surviving faults are either equivalent to the original or untested behaviour. `check_mutation` needs at least 70% killed, from at least four scored mutants, before it says the tests look strong.
+
+## Piezoelectric
+
+A material that strains when you apply an electric field, and produces a voltage when you strain it. SAW and BAW filters are piezoelectric. Silicon CMOS on Tiny Tapeout is not.
+
+## SAW
+
+Surface acoustic wave: a sound wave that travels along the surface of a piezoelectric crystal. Metal fingers (an interdigital transducer) launch it from an RF voltage. SAW filters are common in radios. They are not CMOS Tiny Tapeout parts; this project only simulates them.
+
+## BAW
+
+Bulk acoustic wave: a sound wave through the thickness of a thin piezoelectric film (for example aluminium nitride). FBAR and SMR filters in phones are BAW devices. They need a dedicated acoustic or MEMS process, not a Tiny Tapeout CMOS shuttle. Simulation only here.
+
+## BVD
+
+Butterworth-Van Dyke: a lumped equivalent circuit of one resonator mode, a capacitor C0 in parallel with R1, L1 and C1. Siliconsmith implements it for acoustic-track circuit studies. It is a model, not a layout and not a foundry device.
+
+## Mason
+
+The one-dimensional Mason equivalent circuit of a piezoelectric plate (thickness vibration). It gives electrical impedance including the odd harmonics a single BVD arm misses. Ours is in `src/siliconsmith/acoustic/mason.py`. Simulation only.

@@ -20,6 +20,7 @@ from siliconsmith.tiles import allowed_tiles, tile_size
 from siliconsmith.tools.explain import explain_topic
 
 SKILL_NAMES = (
+    "acoustic-reality",
     "amaranth-style",
     "chip-design-loop",
     "cocotb2-tests",
@@ -69,6 +70,11 @@ GLOSSARY_TERMS = (
     "Requirement coverage",
     "Mutation testing",
     "Kill rate",
+    "Piezoelectric",
+    "SAW",
+    "BAW",
+    "BVD",
+    "Mason",
     "Verilog",
     "Combinational logic",
     "Register",
@@ -234,7 +240,8 @@ def test_skill_overview_carries_the_rules_and_the_whole_skill(kb: Knowledge) -> 
     assert "Never edit a test to make a wrong design pass" in result.summary
     assert "open_questions" in result.summary
     text = result.details["text"]
-    for section in kb.skills[1].sections:
+    loop = next(d for d in kb.skills if d.name == "chip-design-loop")
+    for section in loop.sections:
         assert f"## {section.heading}" in text
     assert "## What done looks like" in text
     assert result.next_hints
@@ -257,8 +264,9 @@ def test_no_line_is_cut_in_a_summary(kb: Knowledge) -> None:
 async def test_skills_only_name_tools_that_exist(tmp_path: Path, kb: Knowledge) -> None:
     async with Client(build_server(tmp_path, None)) as client:
         tools = {t.name for t in (await client.list_tools()).tools}
-    steps = next(s for s in kb.skills[1].sections if s.heading == "The steps")
-    assert kb.skills[1].name == "chip-design-loop"
+    loop = next(d for d in kb.skills if d.name == "chip-design-loop")
+    steps = next(s for s in loop.sections if s.heading == "The steps")
+    assert loop.name == "chip-design-loop"
     step_tools = re.findall(r"^\d+\. `([a-z_]+)`", steps.text, re.M)
     assert len(step_tools) >= 6
     assert set(step_tools) <= tools, set(step_tools) - tools

@@ -412,7 +412,7 @@ Folders appear when the issue that needs them lands.
 
 ## 9. Acoustic track (SAW/BAW): simulation only
 
-SAW and BAW filters are piezoelectric devices: sound waves in special crystal or thin-film materials (lithium tantalate, aluminium nitride, and similar). They are built in dedicated MEMS/acoustic fabs, not on a normal CMOS Tiny Tapeout shuttle, and they are usually designed with acoustic and EM simulators (FEM, COM models, commercial tools such as COMSOL or vendor flows).
+SAW and BAW filters are piezoelectric devices: sound waves in special crystal or thin-film materials (lithium tantalate, aluminium nitride, and similar). They are built in dedicated MEMS/acoustic fabs, not on a normal CMOS Tiny Tapeout shuttle, and they are usually designed with acoustic and EM simulators (FEM, COM models, commercial tools such as COMSOL or vendor flows). The note lives in `docs/acoustic-reality.md` and `src/siliconsmith/skills/acoustic-reality/SKILL.md`.
 
 **This track does not fabricate anything.** There is no open SAW/BAW fab in the toolchain, and we will not pretend otherwise.
 
