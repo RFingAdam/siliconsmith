@@ -1,6 +1,6 @@
 # Siliconsmith: plan for an open-source AI chip-design agent
 
-**Status:** Digital milestone M0 tools work (create, spec, write, emit, lint, simulate on Icarus and Verilator, waves, status and ledger, explain). Milestone M1 (synthesis, gate-level simulation, equivalence) has all its tools: the sky130 files and `tt.lock` are in, and `synthesize` (M1-1), gate-level simulation (`run_tests` with `gl=true`, M1-2) and the equivalence check (`check_equivalence`, M1-3) are available. M3-4 adds `export_tt` (a Tiny Tapeout-shaped folder at `export/tt/`) and the automated `tt-compat.yml` gate; layout (M2) and the rest of M3 are not done. `ISSUES.md` and the GitHub issues track what has landed.
+**Status:** Digital milestone M0 tools work (create, spec, write, emit, lint, simulate on Icarus and Verilator, waves, status and ledger, explain). Milestone M1 (synthesis, gate-level simulation, equivalence) has all its tools: the sky130 files and `tt.lock` are in, and `synthesize` (M1-1), gate-level simulation (`run_tests` with `gl=true`, M1-2) and the equivalence check (`check_equivalence`, M1-3) are available. M2-2 `read_report` and M2-3 `render_layout` are available; `run_layout` (M2-1) is not, so layout is not done. M3-4 adds `export_tt` (a Tiny Tapeout-shaped folder at `export/tt/`) and the automated `tt-compat.yml` gate; the rest of M3 is not done. M4-5 is the agent benchmark (`workflow_dispatch` only) and M4-6 is `check_mutation`. `ISSUES.md` and the GitHub issues track what has landed.
 **Owner:** Adam Engelbrecht (GitHub `RFingAdam`).
 **Repo:** [`RFingAdam/siliconsmith`](https://github.com/RFingAdam/siliconsmith)
 **License:** AGPL-3.0-or-later for the code (Apache-2.0 for templates, skills, examples and everything generated into a user's project; versions up to commit `f752b50` were Apache-2.0)
@@ -468,7 +468,7 @@ Full issue text is in `ISSUES.md`.
 | 01 | PWM / LED dimmer | First "useful" output pin behavior | 1x1 |
 | 02 | UART TX (+RX) | Talk to a PC through the TT demo board | 1x1 |
 | 03 | SPI peripheral w/ registers | Typical chip-to-chip bus | 1x1–1x2 |
-| 04 | Tiny RISC-V (RV32E subset) or 8-bit CPU | "A processor core" for the Bluetooth-SoC question | 2x2+ |
+| 04 | Tiny RISC-V (RV32E subset) or 8-bit CPU | "A processor core" for the Bluetooth-SoC question | 2x2 |
 | 05 | NCO / DDS + CORDIC | RF-adjacent digital: generates a digital sine; ties to the owner's RF background | 1x2 |
 | 06 | (later) FIR filter / digital down-converter | Digital half of a radio's signal chain | 2x2+ |
 

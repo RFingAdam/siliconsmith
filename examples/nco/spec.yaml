@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: Apache-2.0
+
+title: PWM and NCO/DDS
+summary: A 12-bit DDS sine on uo_out and an 8-bit PWM on uio_out[0], for a Tiny Tapeout 1x1 tile.
+clock_hz: 10000000
+tiles: "1x1"
+reset: "rst_n, active-low, synchronous"
+pins:
+  ui:
+    0: PWM duty bit 0
+    7: PWM duty bit 7
+  uo:
+    0: NCO sine bit 0
+    7: NCO sine bit 7
+  uio:
+    0: NCO frequency-control word bit 0 (in); PWM output (out)
+    7: NCO frequency-control word bit 7 (in)
+requirements:
+  - id: R1
+    text: The frequency-control word on uio_in sets the period of the digital sine on uo_out.
+  - id: R2
+    text: The sine on uo_out matches a Python LUT reference in period and in numpy.fft spectrum.
+  - id: R3
+    text: The PWM output on uio_out[0] is high for ui_in counts of each 256-clock period.

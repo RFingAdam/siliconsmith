@@ -15,6 +15,7 @@ from conftest import REPO_ROOT
 
 from siliconsmith import _imagetag
 from siliconsmith.runners.docker import DEFAULT_IMAGE
+from siliconsmith.tt_lock import librelane_image
 
 pytestmark = pytest.mark.skipif(
     shutil.which("git") is None or not (REPO_ROOT / ".git").exists(),
@@ -113,6 +114,9 @@ def test_tt_lock_matches_dockerfile() -> None:
     assert re.fullmatch(r"sha256:[0-9a-f]{64}", lock["librelane"]["digest"])
     assert re.fullmatch(r"sha256:[0-9a-f]{64}", lock["librelane"]["amd64_digest"])
     assert re.fullmatch(r"[0-9a-f]{40}", lock["sky130_open_pdks"]["precheck"])
+    pinned = librelane_image(lock)
+    assert pinned.startswith("ghcr.io/librelane/librelane:3.0.14@sha256:")
+    assert pinned.endswith(lock["librelane"]["digest"])
 
 
 def test_dockerfile_checks_the_pdk_tarball_hashes() -> None:
