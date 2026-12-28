@@ -7,11 +7,14 @@
 2. [Beginner guide](beginner-guide.md): the design loop in plain English, what each check proves
    and does not prove, synthesis and gate-level simulation explained, and your own steps
    (approving the spec, and submitting by hand).
-3. [Glossary](glossary.md): 55 terms with RF comparisons. Keep it open alongside the beginner
+3. [Your first chip](first-chip.md): step by step from a one-sentence idea to a
+   submission-ready Tiny Tapeout repo, including a dated cost snapshot. You still submit and
+   pay by hand.
+4. [Glossary](glossary.md): 55 terms with RF comparisons. Keep it open alongside the beginner
    guide and the demos. The `explain` tool serves the same text to your agent.
-4. [Recorded demos](demos/README.md): real agent sessions, start to finish, with how they are
+5. [Recorded demos](demos/README.md): real agent sessions, start to finish, with how they are
    isolated and verified and a list of every attempt.
-5. Your own project's `docs/verification.md`: the validation table that `status` writes. The
+6. Your own project's `docs/verification.md`: the validation table that `status` writes. The
    beginner guide explains how to read it.
 
 ## All documents
@@ -19,9 +22,11 @@
 | Document | What it is for |
 | --- | --- |
 | [Beginner guide](beginner-guide.md) | For engineers who know RF and analog hardware and are new to digital design. |
+| [Your first chip](first-chip.md) | Idea to a submission-ready Tiny Tapeout repo, plus a dated calculator snapshot. You submit by hand. |
 | [Shuttle guide](shuttle-guide.md) | How you pick a Tiny Tapeout run, pay by hand, and run bring-up tests on the demo board. |
 | [Glossary](glossary.md) | Plain-English meanings of the chip-design and Tiny Tapeout terms Siliconsmith uses. |
 | [Acoustic reality](acoustic-reality.md) | What SAW/BAW devices are, why they are not Tiny Tapeout parts, and what each solver can do. Simulation only. |
+| [openEMS acoustic scope](../examples/acoustic/openems-scope/README.md) | S1-2: openEMS is electromagnetic FDTD, not a SAW/BAW solver; written decision not to run it on this track. |
 | [Recorded demos](demos/README.md) | Headless Claude Code sessions that design a counter with only Siliconsmith's tools. |
 | [Agent benchmark](agent-benchmark.md) | About ten prompts through the MCP loop for a chosen model. Manual trigger only. |
 | [PLAN.md](../PLAN.md) | The architecture, the [threat model and sandbox](../PLAN.md#51-threat-model-and-sandbox), the [validation sequence](../PLAN.md#57-validation-sequence), and every milestone with its acceptance criteria. |

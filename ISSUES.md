@@ -340,8 +340,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M3-3] Docs: "Your first chip" walkthrough + cost note
 **Labels:** `track:digital` `milestone:M3` `docs`
 **Acceptance criteria**
-- [ ] Step-by-step guide from idea to submission-ready repo.
-- [ ] Cost section links the official [TT calculator](https://app.tinytapeout.com/calculator) and says prices change. As of 2026-11-11 the calculator default view showed €70/tile, €300/devkit, €15 shipping (1 tile + devkit + shipping = €385). Re-check before any order.
+- [x] Step-by-step guide from idea to submission-ready repo. *Proof:* `docs/first-chip.md`; `tests/test_first_chip.py`.
+- [x] Cost section links the official [TT calculator](https://app.tinytapeout.com/calculator) and says prices change. As of 2026-11-11 the calculator default view showed €70/tile, €300/devkit, €15 shipping (1 tile + devkit + shipping = €385). Re-check before any order. *Proof:* `test_cost_section_links_calculator_and_says_prices_change`, `test_cost_section_records_the_2026_11_11_calculator_default_view`.
 
 ## [M3-4] Automated tt-compat gate + spec→info.yaml/docs generation
 **Labels:** `track:digital` `milestone:M3` `tinytapeout` `infra`
@@ -403,8 +403,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M4-3] Example: PWM and NCO/DDS (RF-flavoured digital)
 **Labels:** `track:digital` `milestone:M4` `example`
 **Acceptance criteria**
-- [ ] NCO outputs a digital sine (LUT or CORDIC) on `uo_out`; cocotb checks frequency word → output period and spectral purity against a Python reference (numpy FFT).
-- [ ] README explains in RF terms (phase accumulator, spurs, how a DAC would follow).
+- [x] NCO outputs a digital sine (LUT or CORDIC) on `uo_out`; cocotb checks frequency word → output period and spectral purity against a Python reference (numpy FFT). *Proof:* `examples/nco/src/nco.v`; `examples/nco/test/test.py`; `tests/test_nco_example.py`; `tests/integration/test_nco_example.py`.
+- [x] README explains in RF terms (phase accumulator, spurs, how a DAC would follow). *Proof:* `examples/nco/README.md`; `tests/test_nco_example.py`.
 
 ## [M4-4] Example: tiny CPU (RV32E subset or 8-bit)
 **Labels:** `track:digital` `milestone:M4` `example` `stretch`
@@ -593,8 +593,8 @@ Research and stretch. Design and simulation only. There is no open SAW/BAW fab i
 ## [S1-2] openEMS scope (EM only) for the acoustic track
 **Labels:** `track:acoustic` `milestone:S1` `em` `research`
 **Acceptance criteria**
-- [ ] The skill and example README state clearly that openEMS does not simulate piezoelectric SAW/BAW devices.
-- [ ] Optional: one small related EM example (a transducer electrode pattern, a package cavity, or a feed) if it is useful and CI-tolerable; otherwise a short written decision not to go further.
+- [x] The skill and example README state clearly that openEMS does not simulate piezoelectric SAW/BAW devices. *Proof:* `src/siliconsmith/skills/acoustic-reality/SKILL.md`; `examples/acoustic/openems-scope/README.md`; `tests/test_openems_scope.py`.
+- [x] Optional: one small related EM example (a transducer electrode pattern, a package cavity, or a feed) if it is useful and CI-tolerable; otherwise a short written decision not to go further. *Proof:* written decision in `examples/acoustic/openems-scope/README.md` (not in the image, not CI-tolerable, and an IDT/feed/cavity job would look like a SAW sim); `tests/test_openems_scope.py`.
 
 ---
 
