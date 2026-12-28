@@ -25,6 +25,7 @@
 | [Your first chip](first-chip.md) | Idea to a submission-ready Tiny Tapeout repo, plus a dated calculator snapshot. You submit by hand. |
 | [Shuttle guide](shuttle-guide.md) | How you pick a Tiny Tapeout run, pay by hand, and run bring-up tests on the demo board. |
 | [Glossary](glossary.md) | Plain-English meanings of the chip-design and Tiny Tapeout terms Siliconsmith uses. |
+| [Analog reality](analog-reality.md) | Bluetooth-style mixed-signal map: digital vs RF halves onto what this repo can actually build. A 2.4 GHz radio is a non-goal. |
 | [Acoustic reality](acoustic-reality.md) | What SAW/BAW devices are, why they are not Tiny Tapeout parts, and what each solver can do. Simulation only. |
 | [openEMS acoustic scope](../examples/acoustic/openems-scope/README.md) | S1-2: openEMS is electromagnetic FDTD, not a SAW/BAW solver; written decision not to run it on this track. |
 | [Recorded demos](demos/README.md) | Headless Claude Code sessions that design a counter with only Siliconsmith's tools. |
@@ -60,6 +61,7 @@ them here too:
 - [debug-drc](../src/siliconsmith/skills/debug-drc/SKILL.md): how to read Magic and KLayout DRC
   counts, antenna and placement failures, and the usual size and density fixes.
 - [analog-reality](../src/siliconsmith/skills/analog-reality/SKILL.md): the digital/analog split,
-  what is realistic on Tiny Tapeout, and the analog/RF issues. Analog is not "docs only."
+  the Bluetooth-style SoC map, what is realistic on Tiny Tapeout, and the analog/RF issues.
+  Analog is not "docs only." See also [analog-reality.md](analog-reality.md).
 - [acoustic-reality](../src/siliconsmith/skills/acoustic-reality/SKILL.md): SAW/BAW devices are
   not CMOS Tiny Tapeout parts; Mason/BVD, Elmer and openEMS, simulation only.

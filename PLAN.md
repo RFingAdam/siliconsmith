@@ -258,7 +258,7 @@ Skills in M2:
 
 Skills in M5:
 
-- `analog-reality` (M5-2): section 8 of this plan, so agents give honest answers. Points at the analog/RF issues; analog is not "docs only."
+- `analog-reality` (M5-2, A4-1): section 8 of this plan, so agents give honest answers. Points at the analog/RF issues; analog is not "docs only." The Bluetooth-style architecture note is `docs/analog-reality.md`.
 
 Skills in S0:
 
@@ -400,6 +400,8 @@ siliconsmith/
 Folders appear when the issue that needs them lands.
 
 ## 8. Analog/RF track (toward a Bluetooth-style chip)
+
+The architecture note lives in `docs/analog-reality.md` and `src/siliconsmith/skills/analog-reality/SKILL.md`.
 
 **How a Bluetooth chip splits up.**
 

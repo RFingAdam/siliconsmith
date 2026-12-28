@@ -150,7 +150,7 @@ The analog/RF issues (label `track:analog-rf`) are the source of work, not this 
 - A3: openEMS on a small passive (#30), `export_tt_analog` (#31). The owner would submit by hand.
 - A4 stretch: mixed-signal architecture note (#32), optional digital+analog co-sim (#33). Still no radio claim.
 
-Ask the agent to `explain('analog-reality')` for the same split and the same honesty rules. A working 2.4 GHz Bluetooth radio is not realistic on a Tiny Tapeout analog tile. SAW and BAW filters have no open fab path; they belong to the acoustic track (`explain('acoustic-reality')`, and the [acoustic reality note](acoustic-reality.md)), which is simulation only.
+Ask the agent to `explain('analog-reality')` for the same split and the same honesty rules. The owner-facing map is the [analog reality note](analog-reality.md): a Bluetooth-style SoC onto what this repo can actually build, with a working 2.4 GHz radio as a non-goal. SAW and BAW filters have no open fab path; they belong to the acoustic track (`explain('acoustic-reality')`, and the [acoustic reality note](acoustic-reality.md)), which is simulation only.
 
 ## Where to look next
 
@@ -158,6 +158,7 @@ Ask the agent to `explain('analog-reality')` for the same split and the same hon
 - [Glossary](glossary.md): every term used here, with RF comparisons.
 - The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc`, `analog-reality` and `acoustic-reality`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist. `analog-reality` is the analog/RF split and honesty rules. The acoustic skill is simulation only: no SAW/BAW fab.
 - The analog/RF issues: https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf
+- [Analog reality](analog-reality.md): Bluetooth-style mixed-signal map onto open PDKs and Tiny Tapeout. A 2.4 GHz radio is a non-goal.
 - [Acoustic reality](acoustic-reality.md): SAW/BAW devices, solvers, and why this track will not fabricate them. openEMS is electromagnetic FDTD only; it does not simulate piezoelectric SAW/BAW ([scope](../examples/acoustic/openems-scope/README.md)).
 - [Shuttle guide](shuttle-guide.md): how you pick a Tiny Tapeout run and pay by hand.
 - [README](../README.md): install and agent setup.
