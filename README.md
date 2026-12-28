@@ -334,7 +334,7 @@ says what you want, run `siliconsmith approve <project folder>`.
 
 ## Tools
 
-The server offers 20 tools today.
+The server offers 21 tools today.
 
 | Tool | What it does |
 | --- | --- |
@@ -356,6 +356,7 @@ The server offers 20 tools today.
 | `job_wait` | Waits on a job and sends progress notifications so the client does not time out. Returns after 60 s by default if the job is still running; call it again. |
 | `job_cancel` | Stops a detached job (`docker kill`) and records cancelled. |
 | `read_report` | Parses a saved LibreLane layout run (`kind` timing, DRC, LVS, antenna, area, power or log). Timing returns the worst paths with startpoint, endpoint, slack and corner. |
+| `render_layout` | Renders a PNG or SVG of the final GDS from a saved layout run, using the KLayout CLI (never imported). The image path is returned and linked from the summary. |
 | `status` | Shows the validation table and writes it to `docs/verification.md`. It only reads the ledger; it never runs a simulation. |
 | `explain` | Answers in plain English from the skills and the glossary. Try `explain('chip-design-loop')`, `explain('debug-timing')`, `explain('latch')` or `explain('list')`. |
 

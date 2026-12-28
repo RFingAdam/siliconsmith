@@ -108,11 +108,14 @@ def build_argv(
     docker: str = "docker",
     detached: bool = False,
     request_path: str | None = None,
+    entrypoint: str | None = None,
 ) -> list[str]:
     """The exact `docker run` command line for one worker call.
 
     Attached calls (the default) use `-i --rm` and feed the request on stdin. Detached calls
     (M2-5) use `-d` without `--rm`, and pass a request file path as a second worker argument.
+    `entrypoint` replaces the image default (LibreLane's zsh) so the worker still runs as
+    `python -m siliconsmith.worker <verb>`.
     """
     project = check_mount_path(str(project_dir), "project path")
     cache = check_mount_path(str(worker_cache), "worker cache path")
@@ -151,7 +154,19 @@ def build_argv(
         argv += ["--mount", f"type=bind,src={project}/{entry},dst=/work/{entry},readonly"]
     argv += ["--mount", f"type=bind,src={project}/build,dst=/work/build"]
     argv += ["--mount", f"type=bind,src={cache},dst=/opt/ss,readonly"]
-    argv += [image, "python", "-m", "siliconsmith.worker", verb]
+    if entrypoint is not None:
+        if (
+            not entrypoint
+            or "/" in entrypoint
+            or ".." in entrypoint
+            or "\0" in entrypoint
+            or not entrypoint.replace("_", "").replace("-", "").isalnum()
+        ):
+            raise ValueError(f"entrypoint {entrypoint!r} is not a command name")
+        argv += ["--entrypoint", entrypoint]
+        argv += [image, "-m", "siliconsmith.worker", verb]
+    else:
+        argv += [image, "python", "-m", "siliconsmith.worker", verb]
     if request_path is not None:
         argv.append(check_request_path(request_path))
     return argv
@@ -443,6 +458,8 @@ class DockerRunner:
         *,
         project_dir: Path,
         timeout_s: float,
+        image: str | None = None,
+        entrypoint: str | None = None,
     ) -> WorkerOutcome:
         project_dir = Path(os.path.abspath(project_dir))
         check_mount_path(str(project_dir), "project path")
@@ -453,20 +470,25 @@ class DockerRunner:
                 "container code leave root-owned files in your project; run it as a normal "
                 "user, or use rootless Docker"
             )
-        self._ensure_image()
+        used_image = image or self.image
+        if image is None:
+            self._ensure_image()
+        else:
+            self._ensure_named_image(used_image)
         build = prepare_build_dir(project_dir)
         run_id = uuid.uuid4().hex
         make_run_dir(build, run_id)
         name = f"ss-{run_id}"
         argv = build_argv(
             container_name=name,
-            image=self.image,
+            image=used_image,
             verb=verb,
             project_dir=project_dir,
             readonly_entries=readonly_entries(project_dir),
             worker_cache=self.worker_cache(),
             user=None if rootless else (os.getuid(), os.getgid()),
             docker=self.docker,
+            entrypoint=entrypoint,
         )
         run_dir = f"/work/build/.ss/{run_id}"
         payload = json.dumps(
@@ -602,16 +624,20 @@ class DockerRunner:
         with contextlib.suppress(ToolchainError, OSError):
             self._docker("kill", name, timeout=30)
 
+    def _ensure_named_image(self, image: str) -> None:
+        """Decide on the host, never from container output, that `image` is here."""
+        proc = self._docker("image", "inspect", "--format", "{{.Id}}", image)
+        if proc.returncode != 0:
+            kind = "toolchain" if image == self.image else "layout"
+            raise ImageMissingError(
+                f"the {kind} image {image} is not on this machine; run `{pull_hint(image)}`"
+            )
+
     def _ensure_image(self) -> None:
         """Decide on the host, never from container output, that the image is here."""
         if self._image_present:
             return
-        proc = self._docker("image", "inspect", "--format", "{{.Id}}", self.image)
-        if proc.returncode != 0:
-            raise ImageMissingError(
-                f"the toolchain image {self.image} is not on this machine; "
-                f"run `{pull_hint(self.image)}`"
-            )
+        self._ensure_named_image(self.image)
         self._image_present = True
 
     def _ensure_gone(self, name: str) -> None:
