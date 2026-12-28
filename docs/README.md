@@ -22,6 +22,7 @@
 | [Shuttle guide](shuttle-guide.md) | How you pick a Tiny Tapeout run, pay by hand, and run bring-up tests on the demo board. |
 | [Glossary](glossary.md) | Plain-English meanings of the chip-design and Tiny Tapeout terms Siliconsmith uses. |
 | [Acoustic reality](acoustic-reality.md) | What SAW/BAW devices are, why they are not Tiny Tapeout parts, and what each solver can do. Simulation only. |
+| [openEMS acoustic scope](../examples/acoustic/openems-scope/README.md) | S1-2: openEMS is electromagnetic FDTD, not a SAW/BAW solver; written decision not to run it on this track. |
 | [Recorded demos](demos/README.md) | Headless Claude Code sessions that design a counter with only Siliconsmith's tools. |
 | [PLAN.md](../PLAN.md) | The architecture, the [threat model and sandbox](../PLAN.md#51-threat-model-and-sandbox), the [validation sequence](../PLAN.md#57-validation-sequence), and every milestone with its acceptance criteria. |
 | [ISSUES.md](../ISSUES.md) | Every issue, with acceptance boxes that are ticked as they are met. |

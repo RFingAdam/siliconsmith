@@ -593,8 +593,8 @@ Research and stretch. Design and simulation only. There is no open SAW/BAW fab i
 ## [S1-2] openEMS scope (EM only) for the acoustic track
 **Labels:** `track:acoustic` `milestone:S1` `em` `research`
 **Acceptance criteria**
-- [ ] The skill and example README state clearly that openEMS does not simulate piezoelectric SAW/BAW devices.
-- [ ] Optional: one small related EM example (a transducer electrode pattern, a package cavity, or a feed) if it is useful and CI-tolerable; otherwise a short written decision not to go further.
+- [x] The skill and example README state clearly that openEMS does not simulate piezoelectric SAW/BAW devices. *Proof:* `src/siliconsmith/skills/acoustic-reality/SKILL.md`; `examples/acoustic/openems-scope/README.md`; `tests/test_openems_scope.py`.
+- [x] Optional: one small related EM example (a transducer electrode pattern, a package cavity, or a feed) if it is useful and CI-tolerable; otherwise a short written decision not to go further. *Proof:* written decision in `examples/acoustic/openems-scope/README.md` (not in the image, not CI-tolerable, and an IDT/feed/cavity job would look like a SAW sim); `tests/test_openems_scope.py`.
 
 ---
 

@@ -35,7 +35,7 @@ The open-source analog flow, once A0–A3 land: Xschem → ngspice → Magic or 
 
 - A working 2.4 GHz Bluetooth radio is **not realistic** on a Tiny Tapeout analog tile. Sky130 has limited RF transistor models, Tiny Tapeout's pads and package are not made for GHz signals, and the area is tiny. This is a judgement from the specs, not a measurement. IHP SG13G2 is a more promising open PDK for RF experiments (unverified how well TT's IHP pads handle GHz).
 - Do not claim a Bluetooth-quality LNA, PA or PLL on a TT analog tile.
-- SAW and BAW filters have **no open fabrication path** in this project. They belong to the acoustic track (`explain('acoustic-reality')`), which is design and simulation only. openEMS is an electromagnetic FDTD solver for analog passives; it is not a piezoelectric acoustic solver.
+- SAW and BAW filters have **no open fabrication path** in this project. They belong to the acoustic track (`explain('acoustic-reality')`), which is design and simulation only. openEMS is an electromagnetic FDTD solver for analog passives; it is not a piezoelectric acoustic solver. S1-2 does not run it there (`examples/acoustic/openems-scope/README.md`).
 - Analog tools that are not in this server's tool list do not exist in this install. Do not run Xschem, ngspice, Magic, netgen or openEMS on the host, and do not pretend a digital `create_project` is an analog project.
 
 ## Analog/RF issues, not docs only

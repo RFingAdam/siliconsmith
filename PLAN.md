@@ -393,7 +393,7 @@ siliconsmith/
 ├─ examples/                    # later (M4 onward); see the example tables below
 │  ├─ digital/   00_counter_amaranth/ … 05_dds_nco/
 │  ├─ analog/    00_inverter/  01_ring_osc/  02_vco/  03_lna/
-│  └─ acoustic/  00_bvd_resonator/  01_ladder_filter/
+│  └─ acoustic/  openems-scope/  00_bvd_resonator/  01_ladder_filter/
 └─ .github/workflows/           # ci.yml, image.yml; nightly-layout.yml (M2), tt-compat.yml (M3)
 ```
 
@@ -426,7 +426,7 @@ What we *can* try, in the open:
 
 - **Mason and Butterworth-Van Dyke (BVD) models** implemented by us (AGPL-3.0-or-later) and simulated in ngspice or Python. Good for ladder-filter circuit studies.
 - **Elmer FEM** (GPL-2.0-or-later) for a piezoelectric resonator, *if* we can verify in S1 that the piezo solver and our meshing path actually run and produce a plausible response.
-- **openEMS** (GPL-3.0) is an **electromagnetic** FDTD solver. It is the right tool for EM passives in the analog track. It is **not** a piezoelectric acoustic solver. Do not advertise it as a SAW/BAW device simulator. An optional S1 example may use it for a related EM structure, with that limit stated in the README.
+- **openEMS** (GPL-3.0) is an **electromagnetic** FDTD solver. It is the right tool for EM passives in the analog track. It is **not** a piezoelectric acoustic solver. It does not simulate piezoelectric SAW/BAW devices. Do not advertise it as a SAW/BAW device simulator. S1-2 records that limit in the skill and in `examples/acoustic/openems-scope/README.md`, and decides not to add a live openEMS run on this track (not in the image, not CI-tolerable, and an IDT/feed/cavity job would look like a SAW sim when it is only EM of metal). The first real openEMS example is analog A3-1.
 
 Success for this track is a documented, reproducible simulation flow and honest skills — not a mask set.
 
@@ -485,7 +485,7 @@ Full issue text is in `ISSUES.md`.
 | S | Scope | Acceptance criteria |
 |---|---|---|
 | **S0** Research and circuit models | Reality note; Mason/BVD models in our code | A short doc explains why there is no open fab, and what each solver can do. A BVD (and Mason, if we implement both) resonator simulates in ngspice or Python and returns impedance / S-params. |
-| **S1** FEM / EM experiments | Elmer piezo resonator if it works; honest openEMS scope | Either a reproducible Elmer resonator example with a plausible response, or a documented failure with evidence. openEMS, if used, is labeled as EM-only. |
+| **S1** FEM / EM experiments | Elmer piezo resonator if it works; honest openEMS scope | Either a reproducible Elmer resonator example with a plausible response, or a documented failure with evidence. openEMS is labeled as EM-only (S1-2: skill + `examples/acoustic/openems-scope/README.md`; no live FDTD run on this track). |
 | **S2** Filter stretch | Ladder (or similar) filter from BVD resonators; optional FEM comparison | A multi-resonator filter sim meets a written spec (band, ripple, or rejection) or explains the gap. Optional: circuit model vs FEM for one resonator. Still sim only. |
 
 ## 14. CI

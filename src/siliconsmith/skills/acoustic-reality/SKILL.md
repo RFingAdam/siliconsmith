@@ -49,9 +49,11 @@ Use them for impedance and S-parameter circuit studies. They are not a layout an
 
 ## openEMS is EM FDTD, not piezo
 
-[openEMS](https://github.com/thliebig/openEMS) is an **electromagnetic** FDTD solver (its README: a 3-D FDTD solver for electromagnetic wave propagation). It is the right tool for EM passives in the analog track.
+[openEMS](https://github.com/thliebig/openEMS) is an **electromagnetic** FDTD solver (its README: a 3-D FDTD solver for electromagnetic wave propagation). It is the right tool for EM passives in the analog track (an inductor, a line, a matching network).
 
-It is **not** a piezoelectric acoustic solver. It does not propagate SAW or BAW. Do not advertise it as a SAW/BAW device simulator. An optional S1 example may use it for a related EM structure (electrodes, a feed, a cavity) with that limit stated.
+It is **not** a piezoelectric acoustic solver. It has no piezo constitutive law. It does not simulate piezoelectric SAW/BAW devices and does not propagate SAW or BAW. Do not advertise it as a SAW/BAW device simulator.
+
+S1-2 does not add a live openEMS run on this track. A related EM structure (IDT electrodes, a feed, a cavity) would still be electromagnetics of metal, not the acoustic wave, and openEMS is not in the image yet. The written decision is `examples/acoustic/openems-scope/README.md`. The first real openEMS job is analog A3-1 (#30). Do not invent `run_em` on the acoustic track.
 
 ## Licenses
 
