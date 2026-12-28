@@ -44,6 +44,7 @@ def test_rtl_is_a_115200_uart_on_the_tt_pins() -> None:
     assert "module uart (" in rtl
     assert "uo_out[4]" in rtl
     assert "ui_in[3]" in rtl
+    assert "tx_shift[0]" in rtl
     assert "434" in rtl and "87" in rtl
     assert "115200" in rtl
 

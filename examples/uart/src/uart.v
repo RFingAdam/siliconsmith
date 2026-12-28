@@ -29,10 +29,9 @@ module uart (
 
   reg [8:0] clks_per_bit;
 
-  // -- TX: shift start, 8 data bits (LSB first), stop. ---------------------------------------
+  // -- TX: shift start, 8 data bits (LSB first), stop. LSB is the bit on the wire. -----------
 
   reg        tx_busy;
-  reg        uart_tx;
   reg [9:0]  tx_shift;
   reg [3:0]  tx_bits;
   reg [8:0]  tx_clk;
@@ -56,7 +55,6 @@ module uart (
     if (!rst_n) begin
       clks_per_bit <= clock_sel ? CLKS_10MHZ : CLKS_50MHZ;
       tx_busy <= 1'b0;
-      uart_tx <= 1'b1;
       tx_shift <= 10'h3FF;
       tx_bits <= 4'd0;
       tx_clk <= 9'd0;
@@ -71,7 +69,6 @@ module uart (
       if (!tx_busy) begin
         if (tx_we) begin
           tx_shift <= {1'b1, tx_data, 1'b0};
-          uart_tx <= 1'b0;
           tx_busy <= 1'b1;
           tx_bits <= 4'd9;
           tx_clk <= 9'd0;
@@ -79,7 +76,6 @@ module uart (
       end else if (tx_clk == clks_per_bit - 9'd1) begin
         tx_clk <= 9'd0;
         tx_shift <= {1'b1, tx_shift[9:1]};
-        uart_tx <= tx_shift[1];
         if (tx_bits == 4'd0) tx_busy <= 1'b0;
         else tx_bits <= tx_bits - 4'd1;
       end else begin
@@ -125,7 +121,7 @@ module uart (
   end
 
   assign uo_out[3:0] = nibble_sel ? rx_data[7:4] : rx_data[3:0];
-  assign uo_out[4] = uart_tx;
+  assign uo_out[4] = tx_shift[0];
   assign uo_out[5] = rx_valid;
   assign uo_out[6] = tx_busy;
   assign uo_out[7] = rx_err;
