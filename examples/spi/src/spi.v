@@ -26,9 +26,9 @@ module spi (
   wire sclk_raw = uio_in[2];
   wire mode3_in = ui_in[0];
 
-  // 2-FF synchronizers plus a previous-value bit so we can see CS and SCLK edges.
-  reg [2:0] cs_pipe;
-  reg [2:0] mosi_pipe;
+  // 2-FF synchronizers. SCLK keeps a third bit so we can see rising and falling edges.
+  reg [1:0] cs_pipe;
+  reg [1:0] mosi_pipe;
   reg [2:0] sclk_pipe;
 
   wire cs_n = cs_pipe[1];
@@ -46,7 +46,7 @@ module spi (
   reg [7:0] r6;
   reg [7:0] r7;
   reg [7:0] last_data;
-  reg [7:0] rx_shift;
+  reg [6:0] rx_shift;
   reg [7:0] tx_shift;
   reg [4:0] bit_cnt;
   reg       do_read;
@@ -55,8 +55,8 @@ module spi (
 
   always @(posedge clk) begin
     if (!rst_n) begin
-      cs_pipe   <= 3'b111;
-      mosi_pipe <= 3'b000;
+      cs_pipe   <= 2'b11;
+      mosi_pipe <= 2'b00;
       sclk_pipe <= {3{mode3_in}};
       r1 <= 8'd0;
       r2 <= 8'd0;
@@ -66,25 +66,25 @@ module spi (
       r6 <= 8'd0;
       r7 <= 8'd0;
       last_data <= 8'd0;
-      rx_shift  <= 8'd0;
+      rx_shift  <= 7'd0;
       tx_shift  <= 8'd0;
       bit_cnt   <= 5'd0;
       do_read   <= 1'b0;
       cmd_addr  <= 7'd0;
       miso_q    <= 1'b0;
     end else begin
-      cs_pipe   <= {cs_pipe[1:0], cs_n_raw};
-      mosi_pipe <= {mosi_pipe[1:0], mosi_raw};
+      cs_pipe   <= {cs_pipe[0], cs_n_raw};
+      mosi_pipe <= {mosi_pipe[0], mosi_raw};
       sclk_pipe <= {sclk_pipe[1:0], sclk_raw};
 
       if (cs_n) begin
         bit_cnt  <= 5'd0;
-        rx_shift <= 8'd0;
+        rx_shift <= 7'd0;
         tx_shift <= 8'd0;
         miso_q   <= 1'b0;
       end else begin
         if (sclk_rise && (bit_cnt < 5'd16)) begin
-          rx_shift <= {rx_shift[6:0], mosi};
+          rx_shift <= {rx_shift[5:0], mosi};
           if (bit_cnt == 5'd7) begin
             do_read  <= rx_shift[6];
             cmd_addr <= {rx_shift[5:0], mosi};
@@ -128,16 +128,16 @@ module spi (
             endcase
           end
           if (bit_cnt == 5'd15 && !do_read) begin
-            last_data <= {rx_shift[6:0], mosi};
+            last_data <= {rx_shift, mosi};
             if (cmd_addr[6:3] == 4'd0) begin
               case (cmd_addr[2:0])
-                3'd1: r1 <= {rx_shift[6:0], mosi};
-                3'd2: r2 <= {rx_shift[6:0], mosi};
-                3'd3: r3 <= {rx_shift[6:0], mosi};
-                3'd4: r4 <= {rx_shift[6:0], mosi};
-                3'd5: r5 <= {rx_shift[6:0], mosi};
-                3'd6: r6 <= {rx_shift[6:0], mosi};
-                3'd7: r7 <= {rx_shift[6:0], mosi};
+                3'd1: r1 <= {rx_shift, mosi};
+                3'd2: r2 <= {rx_shift, mosi};
+                3'd3: r3 <= {rx_shift, mosi};
+                3'd4: r4 <= {rx_shift, mosi};
+                3'd5: r5 <= {rx_shift, mosi};
+                3'd6: r6 <= {rx_shift, mosi};
+                3'd7: r7 <= {rx_shift, mosi};
                 default: ;
               endcase
             end
