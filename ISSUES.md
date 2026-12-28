@@ -281,9 +281,9 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M2-2] `read_report` parsers (timing, DRC, LVS, antenna, area, power)
 **Labels:** `track:digital` `milestone:M2` `parsers`
 **Acceptance criteria**
-- [ ] Parsers are unit-tested against real saved LibreLane run fixtures.
-- [ ] `read_report(kind=timing, top_n=5)` returns the worst paths with startpoint, endpoint, slack and corner.
-- [ ] A seeded oversize design in a 1x1 tile returns a utilization/placement failure plus `next_hints` (raise tiles, reduce logic). The fixture: two 64-bit shift registers loaded serially from `ui_in[7:0]`, a registered 64×64 product, XOR-reduced to `uo_out`, so synthesis cannot optimize the logic away.
+- [x] Parsers are unit-tested against real saved LibreLane run fixtures. *Proof:* `tests/test_layout_parsers.py` on `tests/fixtures/layout/`.
+- [x] `read_report(kind=timing, top_n=5)` returns the worst paths with startpoint, endpoint, slack and corner. *Proof:* `test_timing_top_n_5_returns_worst_paths`.
+- [x] A seeded oversize design in a 1x1 tile returns a utilization/placement failure plus `next_hints` (raise tiles, reduce logic). The fixture: two 64-bit shift registers loaded serially from `ui_in[7:0]`, a registered 64×64 product, XOR-reduced to `uo_out`, so synthesis cannot optimize the logic away. *Proof:* `test_oversize_area_returns_utilization_failure_and_hints`.
 
 ## [M2-3] `render_layout`
 **Labels:** `track:digital` `milestone:M2`
@@ -391,8 +391,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M4-1] Example: UART TX/RX
 **Labels:** `track:digital` `milestone:M4` `example`
 **Acceptance criteria**
-- [ ] cocotb test sends/receives bytes at 115200 baud from a 10–50 MHz clock.
-- [ ] Hardens at TT size in nightly CI; TT export passes precheck.
+- [x] cocotb test sends/receives bytes at 115200 baud from a 10–50 MHz clock. *Proof:* `examples/uart/test/test.py`; `tests/test_uart_example.py`; `tests/integration/test_uart_example.py`.
+- [x] Hardens at TT size in nightly CI; TT export passes precheck. *Proof:* `.github/workflows/example-uart.yml` (schedule + Tiny Tapeout `gds`/`precheck`); `tests/test_uart_example.py`.
 
 ## [M4-2] Example: SPI peripheral with register file
 **Labels:** `track:digital` `milestone:M4` `example`

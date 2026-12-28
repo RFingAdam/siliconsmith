@@ -318,6 +318,64 @@ def walk_files(
     return out
 
 
+def walk_under(
+    project_dir: Path,
+    rel: str,
+    *,
+    allow_hidden: bool = False,
+    limit: int | None = None,
+    max_depth: int = MAX_WALK_DEPTH,
+) -> list[tuple[str, int]]:
+    """Like `walk_files`, starting at project-relative `rel`.
+
+    `rel` itself may contain hidden components when `allow_hidden` is true (Siliconsmith's
+    `build/.ss/<run>/out` layout runs). Descendants that start with a dot are still skipped.
+    """
+    parts = validate_relpath(rel, allow_hidden=allow_hidden)
+    out: list[tuple[str, int]] = []
+    opened = [_open_dir(project_dir)]
+    try:
+        for index, part in enumerate(parts):
+            shown = "/".join(parts[: index + 1])
+            opened.append(_descend(opened[-1], part, create=False, shown=shown))
+
+        def frame(fd: int, prefix: str) -> tuple[str, Iterator[os.DirEntry[str]]]:
+            with os.scandir(fd) as entries:
+                return prefix, iter(sorted(entries, key=lambda e: e.name))
+
+        prefix0 = rel.rstrip("/") + "/"
+        stack = [frame(opened[-1], prefix0)]
+        while stack:
+            prefix, items = stack[-1]
+            entry = next(items, None)
+            if entry is None:
+                stack.pop()
+                os.close(opened.pop())
+                continue
+            if entry.name.startswith(".") or not entry.name.isprintable():
+                continue
+            if entry.is_symlink():
+                continue
+            shown = prefix + entry.name
+            if entry.is_dir(follow_symlinks=False):
+                if len(stack) > max_depth:
+                    raise _err(f"{shown!r} is nested more than {max_depth} directories deep")
+                try:
+                    sub = os.open(entry.name, _DIR_FLAGS, dir_fd=opened[-1])
+                except OSError:
+                    continue
+                opened.append(sub)
+                stack.append(frame(sub, shown + "/"))
+            elif entry.is_file(follow_symlinks=False):
+                out.append((shown, entry.stat(follow_symlinks=False).st_size))
+                if limit is not None and len(out) > limit:
+                    break
+    finally:
+        for fd in opened:
+            os.close(fd)
+    return out
+
+
 @contextmanager
 def project_lock(project_dir: Path) -> Iterator[None]:
     """Hold an exclusive lock on the project while writing (`.siliconsmith/lock`)."""

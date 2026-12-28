@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: Apache-2.0
+
+title: SPI peripheral with register file
+summary: An SPI slave with eight 8-bit registers that a master can read and write in modes 0 and 3.
+clock_hz: 10000000
+tiles: "1x1"
+reset: "rst_n, active-low, synchronous"
+pins:
+  ui:
+    0: SPI mode at reset (0 = mode 0, 1 = mode 3)
+  uo:
+    0: last completed transfer data bit 0
+    7: last completed transfer data bit 7
+  uio:
+    0: SPI CS_n (active-low chip select)
+    1: SPI MOSI (master out, slave in)
+    2: SPI SCLK
+    3: SPI MISO (master in, slave out; driven while CS_n is low)
+requirements:
+  - id: R1
+    text: An SPI master in mode 0 (CPOL=0, CPHA=0) can write and read back at least four registers.
+  - id: R2
+    text: An SPI master in mode 3 (CPOL=1, CPHA=1) can write and read back at least four registers.
+  - id: R3
+    text: Register 0 is the ID 0xA5 and ignores writes.

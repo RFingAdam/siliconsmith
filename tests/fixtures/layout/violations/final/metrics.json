@@ -1,0 +1,17 @@
+{
+  "design__instance__utilization": 0.81,
+  "design__instance__area": 805.0,
+  "design__core__area": 995.0,
+  "design__die__area": 17954.32,
+  "timing__setup__ws": -1.20,
+  "timing__setup__ws__corner:max_ss_100C_1v60": -1.20,
+  "timing__setup__ws__corner:nom_tt_025C_1v80": 0.39,
+  "timing__hold__ws": 0.08,
+  "timing__setup__tns": -3.32,
+  "timing__hold__tns": 0.0,
+  "magic__drc_error__count": 3,
+  "klayout__drc_error__count": 2,
+  "design__lvs_error__count": 2,
+  "route__antenna_violation__count": 2,
+  "power__total": 1.80e-04
+}

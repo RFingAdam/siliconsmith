@@ -1,0 +1,2 @@
+[INFO GPL-0300] Target density: 0.60
+[ERROR GPL-0302] Utilization is too high. If still having this issue after turning on initial place, then please set a lower target density, or choose a larger die area or use a technology with smaller objects and try again.

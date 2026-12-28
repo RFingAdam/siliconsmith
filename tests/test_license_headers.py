@@ -174,6 +174,7 @@ GENERATOR_MODULES = [
     "tt_docs.py",
     "tt_export.py",
     "tools/export_tt.py",
+    "tools/read_report.py",
     "worker/wrapper_gen.py",
     "worker/emit.py",
     "install_skills.py",
