@@ -160,7 +160,7 @@ Version `0.1.0.dev0`: early, with no releases yet.
 | Digital | M1: equivalence (M1-3) | [`check_equivalence`](https://github.com/RFingAdam/siliconsmith/issues/44): prove the gate netlist matches the RTL as Yosys reads it | **Done** |
 | Digital | [M2: layout](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM2) | LibreLane layout on sky130 at Tiny Tapeout tile size: GDS, DRC, LVS, timing, reports, layout pictures | **Next** |
 | Digital | [M3: Tiny Tapeout ready](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM3) | Export a submission-ready repo, run Tiny Tapeout's checks, bring-up and shuttle guide, Claude Code plugin | Later |
-| Digital | [M4: examples](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM4) | UART, SPI, PWM and NCO/DDS, a tiny CPU, an agent benchmark, a weak-test (mutation) check | UART TX/RX in `examples/uart`; SPI in `examples/spi`; PWM and NCO/DDS in `examples/nco`; rest later |
+| Digital | [M4: examples](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM4) | UART, SPI, PWM and NCO/DDS, a tiny CPU, an agent benchmark, a weak-test (mutation) check | UART in `examples/uart`, SPI in `examples/spi`, PWM and NCO/DDS in `examples/nco`, [agent benchmark](docs/agent-benchmark.md) (manual trigger), `check_mutation`; tiny CPU later |
 | Digital | [M5: optional](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM5) | GF180 and IHP processes, streamable HTTP transport, arm64 image | Later |
 | Analog/RF | [A0 to A4](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf) | Xschem and ngspice first, then layout and LVS, then an oscillator, a VCO and an LNA, openEMS for passives, Tiny Tapeout analog export | Later |
 | Acoustic | [S0 to S2](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aacoustic) | SAW/BAW resonator and filter models (BVD, Mason), FEM experiments. **Simulation only.** | S0 models and [reality note](docs/acoustic-reality.md); S1+ later |
@@ -457,6 +457,7 @@ extract it with `docker create` and `docker cp` (see `OFFER.txt`).
 | [docs/glossary.md](docs/glossary.md) | 55 terms (RTL, latch, netlist, utilization, DRC, demo board, SAW, BAW, ...) in plain English, with RF comparisons. |
 | [docs/acoustic-reality.md](docs/acoustic-reality.md) | Why SAW/BAW devices are not CMOS Tiny Tapeout parts, and what each solver can and cannot do. Simulation only. |
 | [docs/shuttle-guide.md](docs/shuttle-guide.md) | How you pick a Tiny Tapeout shuttle, pay by hand, and run bring-up tests on the demo board. |
+| [docs/agent-benchmark.md](docs/agent-benchmark.md) | About ten prompts through the MCP loop for a chosen model. Manual trigger only. |
 | [docs/demos/README.md](docs/demos/README.md) | The recorded agent sessions, how they are isolated and verified, and every attempt. |
 | [docs/README.md](docs/README.md) | Index of all the documentation, with a suggested reading order. |
 | [PLAN.md](PLAN.md) | Architecture, threat model, validation sequence, and every milestone with its acceptance criteria. |

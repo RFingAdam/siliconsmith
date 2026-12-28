@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Prompt adapted from RTLLM (MIT) edge_detect and VerilogEval edgedetect.
+
+id: edge_detect
+title: Rising and falling edge detector
+project: edge_detect
+frontend: verilog
+source:
+  name: RTLLM
+  license: MIT
+  url: https://github.com/hkust-zhiyao/RTLLM
+  problem: edge_detect
+  attribution: >
+    Adapted from RTLLM (MIT) problem edge_detect
+    (https://github.com/hkust-zhiyao/RTLLM), which matches the VerilogEval (MIT)
+    edgedetect family. Ports rewritten onto the Tiny Tapeout pin map.
+prompt: |
+  Use the Siliconsmith MCP tools. create_project name edge_detect, frontend verilog,
+  author "Benchmark", description "edge detector".
+
+  Design a synchronous edge detector as core module edge_detect. The slowly changing
+  input is ui_in[0]. On the cycle after ui_in[0] goes 0->1, uo_out[0] is 1 for that
+  cycle (rise). On the cycle after ui_in[0] goes 1->0, uo_out[1] is 1 for that cycle
+  (fall). Otherwise those bits are 0. Reset (rst_n=0) clears the outputs and the
+  previous-sample register. Drive remaining uo_out bits, uio_oe and uio_out to 0.
+
+  Write spec.yaml (10 MHz, 1x1). Write cocotb 2.x tests for rise, fall, no edge while
+  steady, and reset. Then write the Verilog, emit_verilog, and run_tests on icarus
+  until they pass.

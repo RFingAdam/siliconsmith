@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Prompt adapted from VerilogEval (MIT) mux2to1 / mux2to1v for Tiny Tapeout pins.
+
+id: mux2
+title: 2-to-1 multiplexer
+project: mux2
+frontend: verilog
+source:
+  name: VerilogEval
+  license: MIT
+  url: https://github.com/NVlabs/verilog-eval
+  problem: mux2to1v
+  attribution: >
+    Adapted from VerilogEval (MIT) problem mux2to1v
+    (https://github.com/NVlabs/verilog-eval). Ports rewritten onto the Tiny Tapeout
+    pin map (ui_in, uo_out).
+prompt: |
+  Use the Siliconsmith MCP tools. create_project name mux2, frontend verilog,
+  author "Benchmark", description "2-to-1 mux".
+
+  Design a combinational 8-bit 2-to-1 mux as core module mux2. ui_in[7:0] is input a,
+  uio_in[7:0] is input b, uio_oe is 0. ena is the select: when ena is 1, uo_out equals
+  a; when ena is 0, uo_out equals b.
+
+  Write spec.yaml (10 MHz, 1x1) with those pin meanings. Write cocotb 2.x tests that
+  try both select values and distinct a/b patterns, then write the Verilog, emit_verilog,
+  and run_tests on icarus until they pass.
