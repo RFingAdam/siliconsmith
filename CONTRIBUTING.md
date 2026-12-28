@@ -66,6 +66,9 @@ Set `SILICONSMITH_IMAGE` to test against an image with another name.
   changes): exports the Verilog counter with `export_tt`, then runs Tiny Tapeout's `gds`,
   `precheck` and `gl_test` actions at the versions pinned in `tt.lock`. It never orders or
   submits a shuttle.
+- **example-uart** (nightly, and when the UART example or its export path changes): exports
+  `examples/uart` with `export_tt`, then hardens it at Tiny Tapeout 1x1 size and runs Tiny
+  Tapeout's `precheck` and `gl_test`. It never orders or submits a shuttle.
 
 ### Files that must stay in sync
 

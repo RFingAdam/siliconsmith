@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: Apache-2.0
+
+title: UART TX/RX
+summary: A 115200 baud 8N1 UART that talks to a PC through the Tiny Tapeout demo board.
+clock_hz: 50000000
+tiles: "1x1"
+reset: "rst_n, active-low, synchronous"
+pins:
+  ui:
+    0: TX write strobe (load uio_in and start a byte)
+    1: RX nibble select (0 = low nibble, 1 = high nibble)
+    2: clock select at reset (0 = 50 MHz, 1 = 10 MHz)
+    3: UART RX (Tiny Tapeout UART-to-USB)
+  uo:
+    0: RX data nibble bit 0
+    1: RX data nibble bit 1
+    2: RX data nibble bit 2
+    3: RX data nibble bit 3
+    4: UART TX (Tiny Tapeout UART-to-USB)
+    5: RX byte valid
+    6: TX busy
+    7: RX framing error
+  uio:
+    0: TX data bit 0
+    7: TX data bit 7
+requirements:
+  - id: R1
+    text: A write strobe sends the byte on uio_in as 8N1 at 115200 baud on uo_out[4].
+  - id: R2
+    text: A 115200 baud 8N1 byte on ui_in[3] appears as the RX nibble on uo_out[3:0].
+  - id: R3
+    text: The same 115200 baud works from a 10 MHz clock and from a 50 MHz clock.
