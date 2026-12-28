@@ -162,7 +162,7 @@ Version `0.1.0.dev0`: early, with no releases yet.
 | Digital | [M3: Tiny Tapeout ready](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM3) | Export a submission-ready repo, run Tiny Tapeout's checks, bring-up and shuttle guide, Claude Code plugin | Later |
 | Digital | [M4: examples](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM4) | UART, SPI, PWM and NCO/DDS, a tiny CPU, an agent benchmark, a weak-test (mutation) check | UART TX/RX in `examples/uart`; rest later |
 | Digital | [M5: optional](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Amilestone%3AM5) | GF180 and IHP processes, streamable HTTP transport, arm64 image | Later |
-| Analog/RF | [A0 to A4](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf) | Xschem and ngspice first, then layout and LVS, then an oscillator, a VCO and an LNA, openEMS for passives, Tiny Tapeout analog export | Later |
+| Analog/RF | [A0 to A4](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf) | Xschem and ngspice first, then layout and LVS, then an oscillator, a VCO and an LNA, openEMS for passives, Tiny Tapeout analog export | [Architecture note](docs/analog-reality.md); tools later |
 | Acoustic | [S0 to S2](https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aacoustic) | SAW/BAW resonator and filter models (BVD, Mason), FEM experiments. **Simulation only.** | S0 models and [reality note](docs/acoustic-reality.md); S1+ later |
 
 None of the analog or acoustic tools are in the image yet. There are no dates. The milestone
@@ -455,6 +455,7 @@ extract it with `docker create` and `docker cp` (see `OFFER.txt`).
 | --- | --- |
 | [docs/beginner-guide.md](docs/beginner-guide.md) | Start here if you are new to digital design: the loop, what each check proves, approving a spec. |
 | [docs/glossary.md](docs/glossary.md) | 55 terms (RTL, latch, netlist, utilization, DRC, demo board, SAW, BAW, ...) in plain English, with RF comparisons. |
+| [docs/analog-reality.md](docs/analog-reality.md) | Bluetooth-style mixed-signal map: what this repo can actually build on open PDKs and Tiny Tapeout. A 2.4 GHz radio is a non-goal. |
 | [docs/acoustic-reality.md](docs/acoustic-reality.md) | Why SAW/BAW devices are not CMOS Tiny Tapeout parts, and what each solver can and cannot do. Simulation only. |
 | [docs/shuttle-guide.md](docs/shuttle-guide.md) | How you pick a Tiny Tapeout shuttle, pay by hand, and run bring-up tests on the demo board. |
 | [docs/demos/README.md](docs/demos/README.md) | The recorded agent sessions, how they are isolated and verified, and every attempt. |

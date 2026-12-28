@@ -551,9 +551,9 @@ Work starts after digital M0 is green. First design targets: oscillator, VCO, LN
 ## [A4-1] Bluetooth-style mixed-signal architecture note
 **Labels:** `track:analog-rf` `milestone:A4` `docs` `stretch`
 **Acceptance criteria**
-- [ ] A short doc maps a Bluetooth-style SoC (digital baseband / modem / CPU vs LNA, mixer, VCO/PLL, PA) onto what this repo can actually build on open PDKs and TT.
-- [ ] Explicit non-goal: a working 2.4 GHz Bluetooth radio, especially on a TT analog tile.
-- [ ] Cross-links the digital NCO/DDS example and the analog oscillator/VCO/LNA issues.
+- [x] A short doc maps a Bluetooth-style SoC (digital baseband / modem / CPU vs LNA, mixer, VCO/PLL, PA) onto what this repo can actually build on open PDKs and TT. *Proof:* `docs/analog-reality.md`; `tests/test_analog_reality.py`.
+- [x] Explicit non-goal: a working 2.4 GHz Bluetooth radio, especially on a TT analog tile. *Proof:* `tests/test_analog_reality.py`.
+- [x] Cross-links the digital NCO/DDS example and the analog oscillator/VCO/LNA issues. *Proof:* `tests/test_analog_reality.py` (issues #17, #27, #28, #29).
 
 ## [A4-2] Optional digital + analog co-sim hook
 **Labels:** `track:analog-rf` `milestone:A4` `stretch`
