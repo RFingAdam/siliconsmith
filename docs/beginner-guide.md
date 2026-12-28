@@ -130,11 +130,32 @@ The spec approval is yours. When you have read `spec.yaml` and agree, run `silic
 
 The bring-up tests are **unverified until you run them on the real chip**. Silicon bring-up stays your step; no Siliconsmith tool records a pass for it.
 
-Two honest limits: a working 2.4 GHz radio, such as a Bluetooth transceiver, is not realistic on any Tiny Tapeout tile, digital or analog (the sky130 RF models are limited, the pads and package are not made for GHz signals, and the area is tiny); small analog blocks such as an oscillator, VCO or LNA are the realistic targets of the later analog track. SAW and BAW filters have no open fabrication path in this project.
+Two honest limits: a working 2.4 GHz radio, such as a Bluetooth transceiver, is not realistic on any Tiny Tapeout tile, digital or analog (the sky130 RF models are limited, the pads and package are not made for GHz signals, and the area is tiny); small analog blocks such as an oscillator, VCO or LNA are the realistic targets of the analog/RF track. SAW and BAW filters have no open fabrication path in this project.
+
+## Analog/RF is a real track, not "docs only"
+
+Siliconsmith is one MCP server and one toolchain for **three** tracks: digital (this guide), analog/RF, and acoustic (simulation only). Analog is not a documentation footnote. It has GitHub issues, planned MCP tools, and a Tiny Tapeout analog export. Those analog tools are not in the image yet; the work is filed, not finished.
+
+A Bluetooth-style chip splits in two. That split is how the repo is organised, not a claim that we will build a radio.
+
+- **Digital half:** CPU, memory, link-layer/baseband, digital modem and peripherals. That is the RTL loop this guide describes. A realistic open-source slice is an NCO/DDS, a GFSK modulator, or a small CPU — not a certified stack.
+- **RF/analog half:** LNA, mixer, PLL/VCO, PA, ADC/DAC, matching and antenna. Schematic, SPICE, layout, DRC/LVS, and EM for passives. Digital Tiny Tapeout tiles hold digital logic only. Analog slots are a different template (1x2 or 2x2, up to six analog pins `ua[0..5]`).
+
+The analog/RF issues (label `track:analog-rf`) are the source of work, not this page:
+
+- Issue list: https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf
+- A0: analog tools in the image (#22), `create_analog_project` / `run_spice` / `read_spice_plot` (#23), inverter or current mirror (#24).
+- A1: analog layout and DRC (#25), netgen LVS (#26).
+- A2: oscillator through layout (#27), VCO (#28), LNA (#29).
+- A3: openEMS on a small passive (#30), `export_tt_analog` (#31). The owner would submit by hand.
+- A4 stretch: mixed-signal architecture note (#32), optional digital+analog co-sim (#33). Still no radio claim.
+
+Ask the agent to `explain('analog-reality')` for the same split and the same honesty rules. A working 2.4 GHz Bluetooth radio is not realistic on a Tiny Tapeout analog tile. SAW and BAW filters have no open fab path; they belong to the acoustic track, which is simulation only.
 
 ## Where to look next
 
 - [Glossary](glossary.md): every term used here, with RF comparisons.
-- The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `tt-bringup`, `debug-timing` and `debug-drc`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist.
+- The skills the agent reads: `chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`, `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc` and `analog-reality`, in `src/siliconsmith/skills/`. Layout is not built yet; the two debug skills are the playbooks for when those reports exist. `analog-reality` is the analog/RF split and honesty rules.
+- The analog/RF issues: https://github.com/RFingAdam/siliconsmith/issues?q=is%3Aissue%20label%3Atrack%3Aanalog-rf
 - [Shuttle guide](shuttle-guide.md): how you pick a Tiny Tapeout run and pay by hand.
 - [README](../README.md): install and agent setup.

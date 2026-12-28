@@ -63,7 +63,7 @@ Tiny Tapeout's flow keeps some sky130 cells out of designs: cells that fail the 
 
 ## Honest limits
 
-- A working 2.4 GHz radio (for example Bluetooth) is not realistic on any Tiny Tapeout tile, digital or analog. The sky130 RF models are limited, the Tiny Tapeout pads and package are not made for GHz signals, and the area is tiny. Digital tiles hold digital logic only. Small analog blocks such as an oscillator, a VCO or a low-noise amplifier are the realistic targets of the later analog track.
+- A working 2.4 GHz radio (for example Bluetooth) is not realistic on any Tiny Tapeout tile, digital or analog. The sky130 RF models are limited, the Tiny Tapeout pads and package are not made for GHz signals, and the area is tiny. Digital tiles hold digital logic only. Small analog blocks such as an oscillator, a VCO or a low-noise amplifier are the realistic targets of the analog/RF track (`explain('analog-reality')`), which is a real track with GitHub issues, not "docs only."
 - SAW and BAW filters have no open fabrication path in this project.
 - Passing simulation is not working silicon. `export_tt` writes a Tiny Tapeout-shaped folder at `export/tt/`; that is not a tapeout.
 - Submitting to a shuttle, and paying for it, is always done by the owner by hand. Never try to order or submit anything.

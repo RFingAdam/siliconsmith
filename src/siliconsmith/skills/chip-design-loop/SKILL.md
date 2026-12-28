@@ -15,6 +15,7 @@ Rules that always apply:
 - Stop after 8 `run_tests` tries per simulator on the same failure and report. If a requirement is unclear, ask the user; in a headless run, write your assumption to `open_questions` with `write_spec` and continue.
 - Approving the spec is the owner's step, never yours.
 - Use only this server's tools. Passing simulation is not working silicon.
+- If the user asks for analog, RF, a radio, or a Bluetooth chip, read `explain('analog-reality')`. Analog/RF is a real track with GitHub issues, not "docs only."
 
 ## The steps
 
@@ -210,4 +211,4 @@ It does not prove the design is right, only that these tests notice these faults
 ## What done looks like
 
 `status` shows the check, both simulations, requirement coverage, Synthesis, Gate-level simulation, Equivalence and Weak-test check as pass. The spec approval shows as the owner's step, still open. Layout in this MCP is not available yet. `export_tt` can write a Tiny Tapeout-shaped folder (microcotb tests stay unverified until run on hardware), but that is not a tapeout: say so rather than implying the chip is ready to submit.
-When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Submitting to a shuttle is always done by the owner by hand.
+When layout reports exist, `explain('debug-timing')` and `explain('debug-drc')` say how to read them. Analog and RF work is a separate track: `explain('analog-reality')`. Submitting to a shuttle is always done by the owner by hand.

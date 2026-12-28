@@ -25,6 +25,7 @@ REQUIRED_SKILLS = (
     "tt-bringup",
     "debug-timing",
     "debug-drc",
+    "analog-reality",
 )
 REQUIRED_FILES = (
     *(f"siliconsmith/skills/{name}/SKILL.md" for name in REQUIRED_SKILLS),

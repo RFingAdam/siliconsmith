@@ -119,8 +119,8 @@ for one) and goes back to step 1. The parts:
   nothing listens on the network. Every tool answers with a short plain-English summary,
   structured details (lint findings with file and line, expected and actual values) and hints
   for the next step. A bad argument comes back as a tool error that says what to do.
-- **Skills**: eight playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
-  `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc`) and a 50-term plain-English glossary. The agent
+- **Skills**: nine playbooks (`chip-design-loop`, `tt-rules`, `amaranth-style`, `myhdl-style`,
+  `cocotb2-tests`, `tt-bringup`, `debug-timing`, `debug-drc`, `analog-reality`) and a 50-term plain-English glossary. The agent
   reads them through the `explain` tool, as MCP prompts and resources, or as files copied by
   `siliconsmith install-skills`. There is one copy of the text, in the package.
 - **A pinned toolchain image** with Icarus Verilog, Verilator, Yosys, cocotb, Amaranth, MyHDL and

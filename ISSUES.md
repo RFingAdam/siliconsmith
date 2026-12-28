@@ -444,8 +444,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M5-2] Digital skills point at the analog/RF track
 **Labels:** `track:digital` `milestone:M5` `docs` `skills`
 **Acceptance criteria**
-- [ ] `src/siliconsmith/skills/analog-reality/SKILL.md` (and the beginner docs) state the digital/analog split, point at the analog/RF issues, and do not treat analog as "docs only."
-- [ ] The skill stays honest: no 2.4 GHz Bluetooth radio claim, no SAW/BAW fab claim.
+- [x] `src/siliconsmith/skills/analog-reality/SKILL.md` (and the beginner docs) state the digital/analog split, point at the analog/RF issues, and do not treat analog as "docs only." *Proof:* `test_analog_reality_states_the_split_and_points_at_issues`, `test_beginner_guide_points_at_the_analog_track`.
+- [x] The skill stays honest: no 2.4 GHz Bluetooth radio claim, no SAW/BAW fab claim. *Proof:* `test_analog_reality_stays_honest`.
 
 ## [M5-3] Infra follow-ups: streamable HTTP transport, arm64 image, hosted GPL source bundle
 **Labels:** `track:digital` `milestone:M5` `infra` `docker`
