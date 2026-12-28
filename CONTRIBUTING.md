@@ -71,6 +71,9 @@ Set `SILICONSMITH_IMAGE` to test against an image with another name.
   Tapeout's `precheck` and `gl_test`. It never orders or submits a shuttle.
 - **example-spi** and **example-nco**: the same nightly harden/precheck/gl_test gate for
   `examples/spi` and `examples/nco`. Each never orders or submits a shuttle.
+- **example-cpu** (nightly, and when the tiny CPU example or its export path changes): exports
+  `examples/cpu` with `export_tt`, then hardens it at Tiny Tapeout 2x2 size and runs Tiny
+  Tapeout's `precheck` and `gl_test`. It never orders or submits a shuttle.
 - **agent-benchmark** (manual `workflow_dispatch` only): runs the packaged prompt set through
   the MCP loop for a chosen model and records pass rate, iterations and token/cost. It needs
   an API key secret and never runs on push or pull request.

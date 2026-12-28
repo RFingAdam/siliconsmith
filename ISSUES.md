@@ -288,8 +288,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M2-3] `render_layout`
 **Labels:** `track:digital` `milestone:M2`
 **Acceptance criteria**
-- [ ] PNG of the final GDS is produced via the KLayout CLI (external process; GPL tool not imported).
-- [ ] Image path is returned and linked from the run summary.
+- [x] PNG of the final GDS is produced via the KLayout CLI (external process; GPL tool not imported). *Proof:* `tests/test_render_worker.py` (stub `klayout` binary, argv is `klayout -b -zz -r`, never `import klayout`); `test_source_never_imports_klayout`.
+- [x] Image path is returned and linked from the run summary. *Proof:* `test_png_is_written_and_linked_from_the_summary`.
 
 ## [M2-4] Debug skills (debug-timing, debug-drc)
 **Labels:** `track:digital` `milestone:M2` `skills` `docs`
@@ -409,8 +409,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M4-4] Example: tiny CPU (RV32E subset or 8-bit)
 **Labels:** `track:digital` `milestone:M4` `example` `stretch`
 **Acceptance criteria**
-- [ ] Runs a small test program (e.g. Fibonacci) in cocotb, with results on `uo_out`.
-- [ ] Fits in ≤8x2 tiles (record actual size), hardens clean in nightly CI.
+- [x] Runs a small test program (e.g. Fibonacci) in cocotb, with results on `uo_out`. *Proof:* `examples/cpu/test/test.py`; `tests/test_cpu_example.py`; `tests/integration/test_cpu_example.py`.
+- [x] Fits in ≤8x2 tiles (record actual size), hardens clean in nightly CI. *Proof:* `examples/cpu/spec.yaml` (`tiles: "2x2"`); `.github/workflows/example-cpu.yml`; `tests/test_cpu_example.py`.
 
 ## [M4-5] Agent benchmark
 **Labels:** `track:digital` `milestone:M4` `eval`
