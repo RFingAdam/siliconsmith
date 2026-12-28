@@ -415,8 +415,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M4-5] Agent benchmark
 **Labels:** `track:digital` `milestone:M4` `eval`
 **Acceptance criteria**
-- [ ] About 10 prompts (some adapted from VerilogEval/RTLLM, both MIT, with attribution) run through the MCP loop for a chosen model.
-- [ ] Reports pass rate, iterations and token/cost per design. **Manual trigger only.**
+- [x] About 10 prompts (some adapted from VerilogEval/RTLLM, both MIT, with attribution) run through the MCP loop for a chosen model. *Proof:* `src/siliconsmith/eval/prompts/`; `siliconsmith.eval.loop`; `tests/test_agent_benchmark.py`.
+- [x] Reports pass rate, iterations and token/cost per design. **Manual trigger only.** *Proof:* `scripts/run_agent_benchmark.py`; `.github/workflows/agent-benchmark.yml` (`workflow_dispatch` only); `tests/test_agent_benchmark.py`.
 
 ## [M4-6] Mutation / weak-test check
 **Labels:** `track:digital` `milestone:M4` `eval`
