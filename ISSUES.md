@@ -409,8 +409,8 @@ Start with digital **M0** only. See `PLAN.md` for architecture, MCP tools, and l
 ## [M4-4] Example: tiny CPU (RV32E subset or 8-bit)
 **Labels:** `track:digital` `milestone:M4` `example` `stretch`
 **Acceptance criteria**
-- [ ] Runs a small test program (e.g. Fibonacci) in cocotb, with results on `uo_out`.
-- [ ] Fits in ≤8x2 tiles (record actual size), hardens clean in nightly CI.
+- [x] Runs a small test program (e.g. Fibonacci) in cocotb, with results on `uo_out`. *Proof:* `examples/cpu/test/test.py`; `tests/test_cpu_example.py`; `tests/integration/test_cpu_example.py`.
+- [x] Fits in ≤8x2 tiles (record actual size), hardens clean in nightly CI. *Proof:* `examples/cpu/spec.yaml` (`tiles: "2x2"`); `.github/workflows/example-cpu.yml`; `tests/test_cpu_example.py`.
 
 ## [M4-5] Agent benchmark
 **Labels:** `track:digital` `milestone:M4` `eval`

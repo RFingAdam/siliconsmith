@@ -466,7 +466,7 @@ Full issue text is in `ISSUES.md`.
 | 01 | PWM / LED dimmer | First "useful" output pin behavior | 1x1 |
 | 02 | UART TX (+RX) | Talk to a PC through the TT demo board | 1x1 |
 | 03 | SPI peripheral w/ registers | Typical chip-to-chip bus | 1x1–1x2 |
-| 04 | Tiny RISC-V (RV32E subset) or 8-bit CPU | "A processor core" for the Bluetooth-SoC question | 2x2+ |
+| 04 | Tiny RISC-V (RV32E subset) or 8-bit CPU | "A processor core" for the Bluetooth-SoC question | 2x2 |
 | 05 | NCO / DDS + CORDIC | RF-adjacent digital: generates a digital sine; ties to the owner's RF background | 1x2 |
 | 06 | (later) FIR filter / digital down-converter | Digital half of a radio's signal chain | 2x2+ |
 
