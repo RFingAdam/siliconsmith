@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+id: gray8
+title: Binary to Gray converter
+project: gray8
+frontend: verilog
+source:
+  name: Siliconsmith
+  license: AGPL-3.0-or-later
+  url: https://github.com/RFingAdam/siliconsmith
+  attribution: Original Siliconsmith benchmark prompt (Tiny Tapeout pin map).
+prompt: |
+  Use the Siliconsmith MCP tools. create_project name gray8, frontend verilog,
+  author "Benchmark", description "binary to Gray".
+
+  Design combinational binary-to-Gray conversion as core module gray8.
+  ui_in[7:0] is an unsigned binary value. uo_out[7:0] is its binary-reflected Gray
+  code: uo_out = ui_in XOR (ui_in shifted right by 1). Drive uio_oe and uio_out to 0.
+
+  Write spec.yaml (10 MHz, 1x1). Write cocotb 2.x tests for 0, 1, 2, 255 and a few
+  other values against a Python reference. Then write the Verilog, emit_verilog,
+  and run_tests on icarus until they pass.

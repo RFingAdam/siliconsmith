@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: Apache-2.0
+
+title: Tiny RV32E CPU
+summary: A tiny RISC-V RV32E-subset core that runs a built-in Fibonacci program and puts fib(n) on uo_out.
+clock_hz: 10000000
+tiles: "2x2"
+reset: "rst_n, active-low, synchronous"
+pins:
+  ui:
+    0: Fibonacci index n bit 0 (sampled at reset; n = 0..13 fits in 8 bits)
+    1: Fibonacci index n bit 1
+    2: Fibonacci index n bit 2
+    3: Fibonacci index n bit 3
+  uo:
+    0: fib(n) bit 0 (x10[0], valid when halted)
+    1: fib(n) bit 1
+    2: fib(n) bit 2
+    3: fib(n) bit 3
+    4: fib(n) bit 4
+    5: fib(n) bit 5
+    6: fib(n) bit 6
+    7: fib(n) bit 7
+  uio:
+    0: halted (1 when the Fibonacci program has finished)
+requirements:
+  - id: R1
+    text: After reset with n on ui_in[3:0], the core runs Fibonacci and drives fib(n) on uo_out.
+  - id: R2
+    text: uio_out[0] goes high when the program halts, and uo_out then holds fib(n).
+  - id: R3
+    text: fib(0) is 0, fib(1) is 1, and fib(10) is 55.

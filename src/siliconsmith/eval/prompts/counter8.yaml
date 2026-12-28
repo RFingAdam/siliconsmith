@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Adam Engelbrecht
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Prompt adapted from VerilogEval (MIT) count10 / HDLBits counter, 8-bit wrap for TT.
+
+id: counter8
+title: 8-bit wrapping counter
+project: counter8
+frontend: verilog
+source:
+  name: VerilogEval
+  license: MIT
+  url: https://github.com/NVlabs/verilog-eval
+  problem: count10
+  attribution: >
+    Adapted from VerilogEval (MIT) problem count10
+    (https://github.com/NVlabs/verilog-eval). Widened to 8 bits and mapped onto
+    Tiny Tapeout pins (uo_out).
+prompt: |
+  Use the Siliconsmith MCP tools. create_project name counter8, frontend verilog,
+  author "Benchmark", description "8-bit wrapping counter".
+
+  Design a synchronous 8-bit counter as core module counter8. On each rising clk
+  while rst_n is 1 and ena is 1, uo_out increments by 1 and wraps from 255 to 0.
+  While rst_n is 0, uo_out is 0. When ena is 0 (and rst_n is 1) the count holds.
+  Ignore ui_in and uio_in; drive uio_oe and uio_out to 0.
+
+  Write spec.yaml (10 MHz, 1x1). Write cocotb 2.x tests with ClockCycles (not Timer)
+  that reset, count several cycles, check wrap, and check that ena=0 holds the
+  value. Then write the Verilog, emit_verilog, and run_tests on icarus until they pass.
