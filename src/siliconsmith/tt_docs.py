@@ -5,7 +5,7 @@
 # permission in OUTPUT-EXCEPTION.md: files this module writes into a user's
 # project, and the text it copies into them, may be used under Apache-2.0.
 
-"""`docs/info.md` from `spec.yaml`: pin table and test steps (PLAN.md / M3-4)."""
+"""`docs/info.md` from `spec.yaml`: pin table, demo-board steps and source notes (M3-1 / M3-4)."""
 
 from __future__ import annotations
 
@@ -25,8 +25,13 @@ def _cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
 
 
-def render_info_md(spec: Spec) -> str:
-    """Deterministic Tiny Tapeout `docs/info.md` whose pins and tests come only from `spec`."""
+def render_info_md(spec: Spec, language: str | None = None) -> str:
+    """Deterministic Tiny Tapeout `docs/info.md` whose pins and tests come only from `spec`.
+
+    `language` is Tiny Tapeout's free-text field (Amaranth, MyHDL or Verilog). For Amaranth and
+    MyHDL the docs say to edit the Python in `hdl/` and that Tiny Tapeout builds the Verilog in
+    `src/`.
+    """
     mhz = spec.clock_hz / 1e6
     lines = [
         "<!--",
@@ -43,6 +48,16 @@ def render_info_md(spec: Spec) -> str:
         f"The design is clocked at {spec.clock_hz} Hz ({mhz:g} MHz) on a {spec.tiles} Tiny "
         f"Tapeout tile. Reset: {spec.reset}.",
         "",
+    ]
+    if language in ("Amaranth", "MyHDL"):
+        lines += [
+            f"This design is written in {language}. Edit the Python source in `hdl/`. Tiny "
+            "Tapeout's tools read only Verilog, so the generated Verilog in `src/` (listed as "
+            "`source_files` in info.yaml) is what Tiny Tapeout builds. Do not edit that Verilog "
+            "by hand; change the Python and re-export.",
+            "",
+        ]
+    lines += [
         "### Pin table",
         "",
         "| Pin | Direction | Meaning |",
@@ -58,18 +73,32 @@ def render_info_md(spec: Spec) -> str:
         "",
         "## How to test",
         "",
-        "These steps come from the numbered requirements in spec.yaml. They are the same checks "
-        "as the cocotb tests, written so you can also try them on a Tiny Tapeout demo board after "
-        "the chip comes back. Bring-up on hardware is an owner step; Siliconsmith has not run it.",
+        "These steps come from the numbered requirements in spec.yaml. They are the same "
+        "checks as the cocotb tests. After the chip comes back, you can try them on a Tiny "
+        "Tapeout demo board (the small board the finished chip plugs into). Silicon bring-up "
+        "is your step; Siliconsmith has not run it on hardware.",
+        "",
+        "On the demo board, in plain English:",
+        "",
+        "1. Plug the chip into the demo board and power the board.",
+        "2. Hold reset (`rst_n`) low, then release it high so the design starts from a known "
+        "state.",
+        "3. Drive the inputs in the pin table (for example switches on `ui_in`) and watch the "
+        "outputs (for example LEDs on `uo_out`).",
+        "4. Follow the numbered steps below. Wait in clock cycles, not wall-clock time: the "
+        "board clock is slower than simulation.",
+        "",
+        "The export also includes a `bringup/` folder of microcotb tests copied from those "
+        "pin-level tests. Copy that folder onto the board and run it (see `bringup/README.md`). "
+        "Those tests are unverified until you run them on hardware.",
         "",
     ]
     for req in spec.requirements:
         lines.append(f"{req.id[1:]}. **{req.id}.** {_cell(req.text)}")
         lines.append("")
     lines += [
-        "On the demo board, drive `clk` and `rst_n` (hold reset low, then release it), then "
-        "follow the pin table. Siliconsmith never orders, submits or pays for a shuttle; you "
-        "push the exported repo and submit on the Tiny Tapeout site by hand.",
+        "Siliconsmith never orders, submits or pays for a shuttle; you push the exported repo "
+        "and submit on the Tiny Tapeout site by hand.",
         "",
         "## External hardware",
         "",

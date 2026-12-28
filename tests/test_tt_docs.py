@@ -32,7 +32,26 @@ def test_counter_docs_include_pin_table_and_requirement_steps() -> None:
     assert "**R2.** The count holds its value while ui_in[0] is 0." in text
     assert "**R3.** The count wraps from 255 back to 0." in text
     assert "demo board" in text.lower()
+    assert "rst_n" in text
+    assert "bringup/" in text
+    assert "unverified" in text.lower()
     assert "never" in text.lower() and "submit" in text.lower()
+
+
+def test_amaranth_docs_say_edit_python_and_tt_builds_verilog() -> None:
+    spec = parse_spec(FIXTURE.read_text())
+    assert not isinstance(spec, list)
+    text = render_info_md(spec, language="Amaranth")
+    assert "hdl/" in text
+    assert "Python" in text
+    assert "Verilog" in text
+    lower = text.lower()
+    assert "edit" in lower
+    assert "build" in lower
+    verilog = render_info_md(spec, language="Verilog")
+    assert "hdl/" not in verilog
+    myhdl = render_info_md(spec, language="MyHDL")
+    assert "hdl/" in myhdl and "Python" in myhdl
 
 
 def test_docs_are_byte_identical_across_calls() -> None:

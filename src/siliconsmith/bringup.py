@@ -7,7 +7,7 @@
 
 """Demo-board bring-up files for `export_tt` (PLAN.md M3-5).
 
-`export_tt` (M3-1) writes these into the Tiny Tapeout export. This module turns the pin-level
+`export_tt` writes these into the Tiny Tapeout export. This module turns the pin-level
 cocotb requirement tests into a microcotb script the owner can run on the real chip. The
 generated files are marked unverified until they are run on hardware. Silicon bring-up stays an
 owner step: no MCP tool records a pass.
@@ -28,7 +28,7 @@ from siliconsmith.covers import parse_covers
 from siliconsmith.paths import MissingFileError, safe_read, walk_files
 from siliconsmith.project import Project, validate_text
 
-# Relative to the Tiny Tapeout export root (`export/tt/` once M3-1 lands).
+# Relative to the Tiny Tapeout export root (`export/tt/`).
 EXPORT_DIR = "bringup"
 UNVERIFIED = "unverified until run on hardware"
 MICROCOTB_VERSION = "0.7.6"
