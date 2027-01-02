@@ -11,7 +11,10 @@ It downloads, into a tarball named after the image digest:
 
 - the Verilator v5.046 source tarball
 - the two sky130 PDK tarballs pinned in the Dockerfile
-- a PyPI sdist for every package in docker/requirements.lock
+- a PyPI sdist for every package in docker/requirements.lock, or, for the few
+  permissively licensed packages that publish no sdist (WHEEL_ONLY_PERMISSIVE), the
+  exact wheel the image installs, with its upstream source repository noted in
+  MANIFEST.txt
 - Ubuntu source files for every unique source package in an image SOURCES.txt
   (via Launchpad; snapshot.ubuntu.com's machine-readable API is not public)
 
@@ -59,14 +62,28 @@ UBUNTU_ROW = re.compile(r"^\s+\S+\s+\S+\s+<-\s+(\S+)\s+(\S+)\s*$")
 FROM_LINE = re.compile(r"^FROM\s+(\S+)")
 ARG_LINE = re.compile(r"^ARG\s+([A-Z0-9_]+)=(.*)$")
 
+# Locked packages whose PyPI release has no sdist, and the licence each must still
+# carry for the wheel to stand in for it. The licence is checked against PyPI's
+# License-Expression on every run, so a relicensed release fails the plan, and a
+# package not listed here without an sdist still fails it. Add a package only after
+# checking that its licence asks for no source offer.
+WHEEL_ONLY_PERMISSIVE: dict[str, str] = {
+    "amaranth-yosys": "ISC",
+    "yowasp-runtime": "ISC",
+    "yowasp-yosys": "ISC",
+}
+
 
 class FetchItem:
     """One file to put in the bundle."""
 
-    def __init__(self, relpath: str, url: str, sha256: str | None = None) -> None:
+    def __init__(
+        self, relpath: str, url: str, sha256: str | None = None, note: str | None = None
+    ) -> None:
         self.relpath = relpath
         self.url = url
         self.sha256 = sha256
+        self.note = note
 
 
 class BundleError(RuntimeError):
@@ -136,6 +153,47 @@ def pypi_sdist_item(name: str, version: str, doc: Mapping[str, Any]) -> FetchIte
             filename = str(entry.get("filename") or Path(str(entry["url"])).name)
             return FetchItem(f"pypi/{filename}", str(entry["url"]), digest)
     return None
+
+
+def normalize_name(name: str) -> str:
+    """PEP 503 project-name normalisation."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def pypi_wheel_item(name: str, version: str, doc: Mapping[str, Any]) -> FetchItem | None:
+    """The wheel that stands in for a missing sdist, for WHEEL_ONLY_PERMISSIVE only.
+
+    Returns None when the package is not on the list. Raises BundleError when it is on
+    the list but PyPI now states another licence, or publishes no single pure wheel.
+    """
+    allowed = WHEEL_ONLY_PERMISSIVE.get(normalize_name(name))
+    if allowed is None:
+        return None
+    info = doc.get("info") or {}
+    stated = str(info.get("license_expression") or "").strip()
+    if stated != allowed:
+        raise BundleError(
+            f"{name}=={version} has no sdist and PyPI states licence {stated or '(none)'!r}, "
+            f"not {allowed!r}; review it before bundling the wheel"
+        )
+    wheels = [
+        entry
+        for entry in doc.get("urls", [])
+        if entry.get("packagetype") == "bdist_wheel"
+        and str(entry.get("filename", "")).endswith("-none-any.whl")
+        and entry.get("url")
+    ]
+    if len(wheels) != 1:
+        raise BundleError(f"{name}=={version} has no sdist and {len(wheels)} pure wheels")
+    entry = wheels[0]
+    digest = (entry.get("digests") or {}).get("sha256")
+    filename = str(entry.get("filename"))
+    source = (info.get("project_urls") or {}).get("Source Code") or info.get("home_page")
+    note = (
+        f"  {filename}: PyPI publishes no sdist for {name}=={version}; this is the wheel "
+        f"the image installs ({allowed}). Upstream source: {source or '(not stated on PyPI)'}"
+    )
+    return FetchItem(f"pypi/{filename}", str(entry["url"]), digest, note)
 
 
 def published_sources_url(source: str, version: str, *, noble: bool = True) -> str:
@@ -230,7 +288,7 @@ def plan(
             doc = load_json(PYPI_JSON.format(name=name, version=version), opener)
             if not isinstance(doc, dict):
                 raise BundleError(f"PyPI JSON for {name}=={version} was not an object")
-            sdist = pypi_sdist_item(name, version, doc)
+            sdist = pypi_sdist_item(name, version, doc) or pypi_wheel_item(name, version, doc)
             if sdist is None:
                 raise BundleError(f"no sdist on PyPI for {name}=={version}")
             items.append(sdist)
@@ -276,6 +334,9 @@ def write_manifest(
     for item in items:
         hashed = item.sha256 or "(not pinned)"
         lines.append(f"  {item.relpath}  sha256={hashed}  {item.url}")
+    wheel_notes = [item.note for item in items if item.note]
+    if wheel_notes:
+        lines.extend(["", "packages with no sdist (wheel included instead):", *wheel_notes])
     lines.append("")
     lines.extend(notes)
     path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
