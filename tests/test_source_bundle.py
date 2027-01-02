@@ -208,6 +208,82 @@ def test_plan_without_sdist_raises(pack: Any) -> None:
         )
 
 
+def _wheel_doc(name: str, license_expression: str, filenames: list[str]) -> dict[str, Any]:
+    return {
+        "info": {
+            "license_expression": license_expression,
+            "project_urls": {"Source Code": f"https://github.com/example/{name}"},
+        },
+        "urls": [
+            {
+                "packagetype": "bdist_wheel",
+                "url": f"https://files.pythonhosted.org/{filename}",
+                "filename": filename,
+                "digests": {"sha256": "cc"},
+            }
+            for filename in filenames
+        ],
+    }
+
+
+def test_wheel_only_permissive_package_bundles_its_wheel(pack: Any, tmp_path: Path) -> None:
+    doc = _wheel_doc("yowasp-yosys", "ISC", ["yowasp_yosys-0.62-py3-none-any.whl"])
+    web = FakeOpen({"https://pypi.org/pypi/yowasp-yosys/0.62/json": _json(doc)})
+    items = pack.plan(
+        dockerfile=DOCKERFILE,
+        lock="yowasp-yosys==0.62 \\\n    --hash=sha256:00\n",
+        sources_txt=None,
+        urlopen=web,
+        include_ubuntu=False,
+    )
+    wheel = [item for item in items if item.relpath.startswith("pypi/")]
+    assert [item.relpath for item in wheel] == ["pypi/yowasp_yosys-0.62-py3-none-any.whl"]
+    assert wheel[0].sha256 == "cc"
+    manifest = tmp_path / "MANIFEST.txt"
+    pack.write_manifest(manifest, items, digest="sha256:abc")
+    text = manifest.read_text(encoding="utf-8")
+    assert "packages with no sdist (wheel included instead):" in text
+    assert "https://github.com/example/yowasp-yosys" in text
+
+
+def test_wheel_only_package_with_changed_licence_fails(pack: Any) -> None:
+    doc = _wheel_doc("amaranth-yosys", "GPL-3.0-only", ["amaranth_yosys-1-py3-none-any.whl"])
+    web = FakeOpen({"https://pypi.org/pypi/amaranth_yosys/1/json": _json(doc)})
+    with pytest.raises(pack.BundleError, match=re.escape("GPL-3.0-only")):
+        pack.plan(
+            dockerfile=DOCKERFILE,
+            lock="amaranth_yosys==1 \\\n    --hash=sha256:00\n",
+            sources_txt=None,
+            urlopen=web,
+            include_ubuntu=False,
+        )
+
+
+def test_wheel_only_package_needs_exactly_one_pure_wheel(pack: Any) -> None:
+    doc = _wheel_doc(
+        "yowasp-runtime",
+        "ISC",
+        ["yowasp_runtime-1-cp312-abi3-manylinux_x86_64.whl"],
+    )
+    web = FakeOpen({"https://pypi.org/pypi/yowasp-runtime/1/json": _json(doc)})
+    with pytest.raises(pack.BundleError, match="0 pure wheels"):
+        pack.plan(
+            dockerfile=DOCKERFILE,
+            lock="yowasp-runtime==1 \\\n    --hash=sha256:00\n",
+            sources_txt=None,
+            urlopen=web,
+            include_ubuntu=False,
+        )
+
+
+def test_repo_lock_packages_without_sdist_are_on_the_wheel_list(pack: Any) -> None:
+    # The allowlist names only packages the lock really pins, so a stale entry
+    # can't quietly excuse a future package of the same name.
+    lock = (REPO_ROOT / "docker" / "requirements.lock").read_text(encoding="utf-8")
+    locked = {pack.normalize_name(name) for name, _ in pack.lock_packages(lock)}
+    assert set(pack.WHEEL_ONLY_PERMISSIVE) <= locked
+
+
 def test_fetch_item_checks_sha256(pack: Any, tmp_path: Path) -> None:
     payload = b"hello-source"
     digest = hashlib.sha256(payload).hexdigest()
